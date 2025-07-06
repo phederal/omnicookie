@@ -62,15 +62,15 @@ describe('CookieParser', () => {
 			expect(result.stats.formats[CookieFormat.JSON]).toBe(1);
 		});
 
-		test.only('should collect validation errors', () => {
+		test('should collect validation errors', () => {
 			const content = `
 				=invalid; Domain=example.com
 				validCookie=value; Domain=example.com; Path=/
+				validCookie=value; Domain=example.com; Path=/ 1d1f1f21d21d21s2
 				name; Domain=example.com
 			`;
 
 			const result = CookieParser.parse(content);
-			console.log(result);
 			expect(result.cookies).toHaveLength(1);
 			expect(result.errors.length).toBeGreaterThan(0);
 		});
@@ -89,7 +89,7 @@ describe('CookieParser', () => {
 			expect(result.cookies[1]?.secure).toBe(true);
 		});
 
-		test('should handle large content with chunking', () => {
+		test('should handle large content with chunking', async () => {
 			// Создаем большой контент
 			const largeCookie = 'sessionid=abc123; Domain=example.com; Path=/; Secure\n';
 			const content = largeCookie.repeat(10000);
@@ -111,17 +111,20 @@ describe('CookieParser', () => {
 			expect(result.cookies[0]?.name).toBe('sessionId');
 		});
 
-		test('should deduplicate identical content', () => {
-			const content = `
-				sessionid=abc123; Domain=example.com; Path=/
-				sessionid=abc123; Domain=example.com; Path=/
-				sessionid=abc123; Domain=example.com; Path=/
-			`;
-
-			const result = CookieParser.parse(content);
-
-			expect(result.cookies).toHaveLength(1);
-		});
+		/**
+		 * Removed deduplication
+		 * @since 1.0.0
+		 * @deprecated
+		 */
+		// test('should deduplicate identical content', () => {
+		// 	const content = `
+		// 		sessionid=abc123; Domain=example.com; Path=/
+		// 		sessionid=abc123; Domain=example.com; Path=/
+		// 		sessionid=abc123; Domain=example.com; Path=/
+		// 	`;
+		// 	const result = CookieParser.parse(content);
+		// 	expect(result.cookies).toHaveLength(1);
+		// });
 
 		test('should handle multiline JSON objects', () => {
 			const content = `
