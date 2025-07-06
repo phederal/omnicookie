@@ -26,6 +26,16 @@ export class CookieFormatDetector {
 		const trimmed = line.trim();
 		if (trimmed.length === 0) return null;
 
+		// Быстрый путь для очевидных случаев
+		if (trimmed[0] === '{' || trimmed[0] === '[') {
+			return { format: CookieFormat.JSON, lines: [line] };
+		}
+
+		// Быстрая проверка SetCookie
+		if (trimmed.includes('=') && trimmed.includes(';')) {
+			return { format: CookieFormat.SET_COOKIE, lines: [line] };
+		}
+
 		// Инициализация WASM при первом вызове (фоновая)
 		if (!this.initStarted) {
 			this.initStarted = true;
