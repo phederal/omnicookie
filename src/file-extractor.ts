@@ -1,180 +1,327 @@
 import { CookieFormatDetector } from './format-detector';
 import type { FormatDetectionResult } from './types';
 
+interface ExtractorOptions {
+	includeLineNumbers?: boolean;
+	maxJsonSize?: number;
+}
+
+interface ExtractorState {
+	// JSON parsing state
+	jsonBuffer: string;
+	jsonStartIndex: number;
+	jsonStartLine: number;
+	braceLevel: number;
+	bracketLevel: number;
+	inJson: boolean;
+	inString: boolean;
+	escaped: boolean;
+
+	// Line tracking
+	currentLine: number;
+	currentIndex: number;
+}
+
 export class FileExtractor {
-	static extractCookieLines(fileContent: string): FormatDetectionResult[] {
+	// Константы
+	private static readonly DEFAULT_MAX_JSON_SIZE = 10 * 1024 * 1024; // 10MB для больших JSON массивов
+
+	/**
+	 * Извлекает cookie строки из содержимого файла
+	 * Оптимизирован для больших файлов до 100MB
+	 */
+	static extractCookieLines(fileContent: string, options: ExtractorOptions = {}): FormatDetectionResult[] {
+		const { includeLineNumbers = false, maxJsonSize = this.DEFAULT_MAX_JSON_SIZE } = options;
+
 		const results: FormatDetectionResult[] = [];
-		const seenContent = new Set<string>(); // Дедупликация по контенту
+		const state: ExtractorState = {
+			jsonBuffer: '',
+			jsonStartIndex: 0,
+			jsonStartLine: 1,
+			braceLevel: 0,
+			bracketLevel: 0,
+			inJson: false,
+			inString: false,
+			escaped: false,
+			currentLine: 1,
+			currentIndex: 0,
+		};
 
-		// 1. Ищем однострочные JSON в любом месте текста
-		this.extractInlineJson(fileContent, results, seenContent);
-
-		// 2. Ищем многострочные JSON блоки
-		this.extractMultilineJson(fileContent, results, seenContent);
-
-		// 3. Ищем Set-Cookie и Netscape форматы построчно
-		this.extractLineFormats(fileContent, results, seenContent);
+		// Единый проход по контенту
+		this.processContent(fileContent, results, state, {
+			includeLineNumbers,
+			maxJsonSize,
+		});
 
 		return results;
 	}
 
-	private static extractInlineJson(content: string, results: FormatDetectionResult[], seenContent: Set<string>): void {
-		// console.log(
-		// 	'Content lines:',
-		// 	content.split(/\r?\n/).map((line) => line.trim()),
-		// );
-
+	/**
+	 * Обработка всего контента за один проход
+	 */
+	private static processContent(
+		content: string,
+		results: FormatDetectionResult[],
+		state: ExtractorState,
+		options: { includeLineNumbers: boolean; maxJsonSize: number },
+	): void {
 		let lineStart = 0;
 
 		for (let i = 0; i <= content.length; i++) {
+			state.currentIndex = i;
+
 			if (i === content.length || content[i] === '\n' || content[i] === '\r') {
-				if (i > lineStart) {
-					// Проверяем первый непробельный символ без trim
-					let firstChar = -1;
-					for (let j = lineStart; j < i; j++) {
-						const char = content.charCodeAt(j);
-						if (char !== 0x20 && char !== 0x09) {
-							// не пробел и не таб
-							firstChar = char;
-							break;
-						}
-					}
+				const lineEnd = i;
 
-					if (firstChar === 0x7b || firstChar === 0x5b) {
-						// { или [
-						const line = content.slice(lineStart, i).trim();
-						if (line.length > 0) {
-							this.tryParseJson(line, results, seenContent);
-						}
-					}
-				}
+				this.processLine(content, lineStart, lineEnd, results, state, options);
 
-				// Пропускаем \r\n
+				// Переход на следующую строку
 				if (i < content.length - 1 && content[i] === '\r' && content[i + 1] === '\n') {
-					i++;
+					i++; // Skip \n in \r\n
 				}
+				state.currentLine++;
 				lineStart = i + 1;
 			}
 		}
-	}
 
-	private static extractMultilineJson(content: string, results: FormatDetectionResult[], seenContent: Set<string>): void {
-		const lines = content.split(/\r?\n/);
-		let jsonBuffer = '';
-		let braceLevel = 0;
-		let bracketLevel = 0;
-		let inJson = false;
-		let inString = false;
-		let escaped = false;
-
-		for (const line of lines) {
-			for (let i = 0; i < line.length; i++) {
-				const char = line[i];
-
-				if (escaped) {
-					escaped = false;
-					jsonBuffer += char;
-					continue;
-				}
-
-				if (char === '\\' && inString) {
-					escaped = true;
-					jsonBuffer += char;
-					continue;
-				}
-
-				if (char === '"' && !escaped) {
-					inString = !inString;
-					jsonBuffer += char;
-					continue;
-				}
-
-				if (inString) {
-					jsonBuffer += char;
-					continue;
-				}
-
-				if (char === '{') {
-					if (!inJson) {
-						inJson = true;
-						jsonBuffer = char;
-					} else {
-						jsonBuffer += char;
-					}
-					braceLevel++;
-				} else if (char === '[') {
-					if (!inJson) {
-						inJson = true;
-						jsonBuffer = char;
-					} else {
-						jsonBuffer += char;
-					}
-					bracketLevel++;
-				} else if (char === '}') {
-					jsonBuffer += char;
-					braceLevel--;
-					if (braceLevel === 0 && bracketLevel === 0 && inJson) {
-						this.tryParseJson(jsonBuffer, results, seenContent);
-						inJson = false;
-						jsonBuffer = '';
-					}
-				} else if (char === ']') {
-					jsonBuffer += char;
-					bracketLevel--;
-					if (braceLevel === 0 && bracketLevel === 0 && inJson) {
-						this.tryParseJson(jsonBuffer, results, seenContent);
-						inJson = false;
-						jsonBuffer = '';
-					}
-				} else if (inJson) {
-					jsonBuffer += char;
-				}
-			}
-
-			if (inJson) {
-				jsonBuffer += '\n';
-			}
+		// Обработка незакрытых JSON
+		if (state.inJson && state.jsonBuffer.length > 0) {
+			this.tryCompleteJson(results, state, options);
 		}
 	}
 
-	private static extractLineFormats(content: string, results: FormatDetectionResult[], seenContent: Set<string>): void {
-		const lines = content.split(/\r?\n/);
+	/**
+	 * Обработка одной строки
+	 */
+	private static processLine(
+		content: string,
+		lineStart: number,
+		lineEnd: number,
+		results: FormatDetectionResult[],
+		state: ExtractorState,
+		options: { includeLineNumbers: boolean; maxJsonSize: number },
+	): void {
+		// Находим границы без пробелов без создания новой строки
+		let trimStart = lineStart;
+		let trimEnd = lineEnd;
 
-		for (const line of lines) {
-			const trimmed = line.trim();
-			if (!trimmed) continue;
+		// Пропускаем пробелы в начале
+		while (trimStart < trimEnd) {
+			const code = content.charCodeAt(trimStart);
+			if (code !== 0x20 && code !== 0x09 && code !== 0x0d && code !== 0x0a) break;
+			trimStart++;
+		}
 
-			// Проверяем дублирование
-			if (!seenContent.has(trimmed)) {
-				const detection = CookieFormatDetector.detect(trimmed);
-				if (detection && (detection.format === 'set-cookie' || detection.format === 'netscape')) {
-					seenContent.add(trimmed);
-					results.push({
-						...detection,
-						lines: [trimmed],
-					});
-				}
+		// Пропускаем пробелы в конце
+		while (trimEnd > trimStart) {
+			const code = content.charCodeAt(trimEnd - 1);
+			if (code !== 0x20 && code !== 0x09 && code !== 0x0d && code !== 0x0a) break;
+			trimEnd--;
+		}
+
+		// Пустые строки пропускаем
+		if (trimStart === trimEnd) return;
+
+		// Обработка многострочного JSON
+		if (state.inJson) {
+			this.continueJsonParsing(content, lineStart, lineEnd, results, state, options);
+			return;
+		}
+
+		// Быстрая проверка на начало JSON
+		const firstChar = content.charCodeAt(trimStart);
+		if (firstChar === 0x7b || firstChar === 0x5b) {
+			// { или [
+			// Создаем строку только если нужно для проверки
+			const trimmed = content.slice(trimStart, trimEnd);
+
+			// Пробуем как однострочный JSON
+			const detection = CookieFormatDetector.detect(trimmed);
+			if (detection && detection.format === 'json') {
+				this.addResult(trimmed, detection, results, state, options);
+				return;
 			}
+
+			// Начинаем многострочный JSON
+			this.startJsonParsing(content, lineStart, lineEnd, state);
+
+			// Проверяем, не завершился ли JSON на этой же строке
+			if (!state.inJson) {
+				// JSON завершился, обрабатываем результат
+				this.tryCompleteJson(results, state, options);
+			}
+			return;
+		}
+
+		// Обычная строка - проверяем как SetCookie или Netscape
+		const trimmed = content.slice(trimStart, trimEnd);
+		const detection = CookieFormatDetector.detect(trimmed);
+		if (detection && (detection.format === 'set-cookie' || detection.format === 'netscape')) {
+			this.addResult(trimmed, detection, results, state, options);
 		}
 	}
 
-	private static tryParseJson(jsonString: string, results: FormatDetectionResult[], seenContent: Set<string>): void {
-		try {
-			JSON.parse(jsonString);
+	/**
+	 * Начало парсинга многострочного JSON
+	 */
+	private static startJsonParsing(content: string, lineStart: number, lineEnd: number, state: ExtractorState): void {
+		state.inJson = true;
+		state.jsonBuffer = '';
+		state.jsonStartLine = state.currentLine;
+		state.jsonStartIndex = state.currentIndex;
+		state.braceLevel = 0;
+		state.bracketLevel = 0;
+		state.inString = false;
+		state.escaped = false;
 
-			// Проверяем дублирование
-			if (!seenContent.has(jsonString)) {
-				const detection = CookieFormatDetector.detect(jsonString);
-				if (detection) {
-					seenContent.add(jsonString);
-					results.push({
-						...detection,
-						lines: [jsonString],
-					});
-				}
+		// Парсим первую строку
+		for (let i = lineStart; i < lineEnd; i++) {
+			this.processJsonChar(content[i]!, state);
+
+			// Если JSON завершился на первой строке
+			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonBuffer.length > 0) {
+				state.inJson = false;
+				return;
 			}
-		} catch {
-			// Не валидный JSON
+		}
+
+		// Добавляем перенос строки только если JSON не завершен
+		if (state.inJson) {
+			state.jsonBuffer += '\n';
+		}
+	}
+
+	/**
+	 * Продолжение парсинга многострочного JSON
+	 */
+	private static continueJsonParsing(
+		content: string,
+		lineStart: number,
+		lineEnd: number,
+		results: FormatDetectionResult[],
+		state: ExtractorState,
+		options: { includeLineNumbers: boolean; maxJsonSize: number },
+	): void {
+		// Проверка размера буфера
+		if (state.jsonBuffer.length > options.maxJsonSize) {
+			if (process.env.NODE_ENV === 'development') {
+				console.warn(`JSON buffer exceeded ${options.maxJsonSize} bytes at line ${state.jsonStartLine}`);
+			}
+			this.resetJsonState(state);
+			return;
+		}
+
+		// Парсим строку
+		for (let i = lineStart; i < lineEnd; i++) {
+			this.processJsonChar(content[i]!, state);
+
+			// Проверяем завершение JSON
+			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonBuffer.length > 0) {
+				this.tryCompleteJson(results, state, options);
+				return;
+			}
+		}
+
+		// Добавляем перенос строки если JSON не завершен
+		if (state.inJson) {
+			state.jsonBuffer += '\n';
+		}
+	}
+
+	/**
+	 * Обработка символа в JSON контексте
+	 */
+	private static processJsonChar(char: string, state: ExtractorState): void {
+		if (state.escaped) {
+			state.escaped = false;
+			state.jsonBuffer += char;
+			return;
+		}
+
+		if (char === '\\' && state.inString) {
+			state.escaped = true;
+			state.jsonBuffer += char;
+			return;
+		}
+
+		if (char === '"' && !state.escaped) {
+			state.inString = !state.inString;
+			state.jsonBuffer += char;
+			return;
+		}
+
+		if (state.inString) {
+			state.jsonBuffer += char;
+			return;
+		}
+
+		// Вне строк считаем скобки
+		switch (char) {
+			case '{':
+				state.braceLevel++;
+				state.jsonBuffer += char;
+				break;
+			case '}':
+				state.braceLevel--;
+				state.jsonBuffer += char;
+				break;
+			case '[':
+				state.bracketLevel++;
+				state.jsonBuffer += char;
+				break;
+			case ']':
+				state.bracketLevel--;
+				state.jsonBuffer += char;
+				break;
+			default:
+				state.jsonBuffer += char;
+		}
+	}
+
+	/**
+	 * Попытка завершить JSON парсинг
+	 */
+	private static tryCompleteJson(results: FormatDetectionResult[], state: ExtractorState, options: { includeLineNumbers: boolean }): void {
+		const jsonString = state.jsonBuffer.trim();
+		if (jsonString) {
+			const detection = CookieFormatDetector.detect(jsonString);
+			if (detection && detection.format === 'json') {
+				this.addResult(jsonString, detection, results, state, options);
+			}
+		}
+		this.resetJsonState(state);
+	}
+
+	/**
+	 * Сброс JSON состояния
+	 */
+	private static resetJsonState(state: ExtractorState): void {
+		state.inJson = false;
+		state.jsonBuffer = '';
+		state.braceLevel = 0;
+		state.bracketLevel = 0;
+		state.inString = false;
+		state.escaped = false;
+	}
+
+	/**
+	 * Добавление результата
+	 */
+	private static addResult(
+		content: string,
+		detection: FormatDetectionResult,
+		results: FormatDetectionResult[],
+		state: ExtractorState,
+		options: { includeLineNumbers: boolean },
+	): void {
+		// Добавляем номер строки если нужно
+		if (options.includeLineNumbers) {
+			const result = { ...detection };
+			(result as any).lineNumber = state.currentLine;
+			results.push(result);
+		} else {
+			// Без копирования если номер строки не нужен
+			results.push(detection);
 		}
 	}
 }
