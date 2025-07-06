@@ -6,8 +6,11 @@
   "scripts": {
     "build:wasm": "bun run src/wasm/build-wasm.ts",
     "test": "bun test",
+    "test:wasm": "bun test wasm",
     "test:parser": "bun test parser",
-    "test:wasm": "bun test wasm"
+    "test:extractor": "bun test file-extractor",
+    "test:detector": "bun test format-detector",
+    "test:validator": "bun test cookie-validator"
   },
   "devDependencies": {
     "@types/bun": "latest"
