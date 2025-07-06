@@ -24,14 +24,36 @@ export class FileExtractor {
 		// 	content.split(/\r?\n/).map((line) => line.trim()),
 		// );
 
-		// Ищем JSON объекты и массивы в любом месте текста
-		const lines = content.split(/\r?\n/);
+		let lineStart = 0;
 
-		for (const line of lines) {
-			const trimmed = line.trim();
-			if (!trimmed) continue;
-			if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-				this.tryParseJson(trimmed, results, seenContent);
+		for (let i = 0; i <= content.length; i++) {
+			if (i === content.length || content[i] === '\n' || content[i] === '\r') {
+				if (i > lineStart) {
+					// Проверяем первый непробельный символ без trim
+					let firstChar = -1;
+					for (let j = lineStart; j < i; j++) {
+						const char = content.charCodeAt(j);
+						if (char !== 0x20 && char !== 0x09) {
+							// не пробел и не таб
+							firstChar = char;
+							break;
+						}
+					}
+
+					if (firstChar === 0x7b || firstChar === 0x5b) {
+						// { или [
+						const line = content.slice(lineStart, i).trim();
+						if (line.length > 0) {
+							this.tryParseJson(line, results, seenContent);
+						}
+					}
+				}
+
+				// Пропускаем \r\n
+				if (i < content.length - 1 && content[i] === '\r' && content[i + 1] === '\n') {
+					i++;
+				}
+				lineStart = i + 1;
 			}
 		}
 	}
