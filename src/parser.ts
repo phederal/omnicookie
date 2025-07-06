@@ -90,7 +90,9 @@ export class CookieParser {
 			const chunkResult = this.parseHandler(chunk);
 
 			// Корректируем номера строк в ошибках
-			const adjustedErrors = chunkResult.errors.map((error) => error.replace(/Line (\d+):/, (_, lineNum) => `Line ${globalLineNumber + parseInt(lineNum)}:`));
+			const adjustedErrors = chunkResult.errors.map((error) =>
+				error.replace(/Line (\d+):/, (_, lineNum) => `Line ${globalLineNumber + parseInt(lineNum)}:`),
+			);
 
 			// Объединяем результаты
 			finalResult.cookies.push(...chunkResult.cookies);
@@ -126,18 +128,52 @@ export class CookieParser {
 		}
 	}
 
-	private static splitChunks(content: string, chunkSize: number): string[] {
-		const chunks: string[] = [];
+	// private static splitChunks(content: string, chunkSize: number): string[] {
+	// 	const chunks: string[] = [];
 
+	// 	for (let i = 0; i < content.length; i += chunkSize) {
+	// 		let end = Math.min(i + chunkSize, content.length);
+
+	// 		// Ищем безопасное место для разреза
+	// 		if (end < content.length) {
+	// 			const separators = ['\n}]', '\n}', '\n];', '\n'];
+	// 			let bestEnd = end;
+
+	// 			// Ищем ближайший разделитель в пределах 2KB
+	// 			for (const sep of separators) {
+	// 				const sepIndex = content.indexOf(sep, end);
+	// 				if (sepIndex !== -1 && sepIndex - end < 2000) {
+	// 					bestEnd = sepIndex + sep.length;
+	// 					break;
+	// 				}
+	// 			}
+
+	// 			// Если не нашли разделитель, ищем простой перенос строки
+	// 			if (bestEnd === end) {
+	// 				const nextNewline = content.indexOf('\n', end);
+	// 				if (nextNewline !== -1 && nextNewline - end < 1000) {
+	// 					bestEnd = nextNewline + 1;
+	// 				}
+	// 			}
+
+	// 			end = bestEnd;
+	// 		}
+
+	// 		chunks.push(content.substring(i, end));
+	// 	}
+
+	// 	return chunks;
+	// }
+
+	private static *splitChunks(content: string, chunkSize: number): Generator<string> {
 		for (let i = 0; i < content.length; i += chunkSize) {
 			let end = Math.min(i + chunkSize, content.length);
 
-			// Ищем безопасное место для разреза
+			// Поиск безопасного места для разреза
 			if (end < content.length) {
 				const separators = ['\n}]', '\n}', '\n];', '\n'];
 				let bestEnd = end;
 
-				// Ищем ближайший разделитель в пределах 2KB
 				for (const sep of separators) {
 					const sepIndex = content.indexOf(sep, end);
 					if (sepIndex !== -1 && sepIndex - end < 2000) {
@@ -146,7 +182,6 @@ export class CookieParser {
 					}
 				}
 
-				// Если не нашли разделитель, ищем простой перенос строки
 				if (bestEnd === end) {
 					const nextNewline = content.indexOf('\n', end);
 					if (nextNewline !== -1 && nextNewline - end < 1000) {
@@ -157,9 +192,7 @@ export class CookieParser {
 				end = bestEnd;
 			}
 
-			chunks.push(content.substring(i, end));
+			yield content.substring(i, end);
 		}
-
-		return chunks;
 	}
 }
