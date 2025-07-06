@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "build:wasm": "bun run src/wasm/build-wasm.ts",
+    "bench": "bun run bench/index.ts",
+    "benchmark": "bun run bench/index.ts",
     "test": "bun test",
     "test:wasm": "bun test wasm",
     "test:parser": "bun test parser",
