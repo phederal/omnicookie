@@ -11,6 +11,7 @@ interface ExtractorState {
 	jsonChunks: string[];
 	jsonStartIndex: number;
 	jsonStartLine: number;
+	jsonLineCount: number;
 	braceLevel: number;
 	bracketLevel: number;
 	inJson: boolean;
@@ -38,6 +39,7 @@ export class FileExtractor {
 			jsonChunks: [],
 			jsonStartIndex: 0,
 			jsonStartLine: 1,
+			jsonLineCount: 0,
 			braceLevel: 0,
 			bracketLevel: 0,
 			inJson: false,
@@ -177,12 +179,18 @@ export class FileExtractor {
 		// Парсим первую строку
 		for (let i = lineStart; i < lineEnd; i++) {
 			this.processJsonChar(content[i]!, state);
+		}
 
-			// Если JSON завершился на первой строке
-			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonChunks.length > 0) {
-				state.inJson = false;
-				return;
-			}
+		// Проверяем завершение JSON только если были открывающие скобки
+		if (
+			!state.inString &&
+			state.braceLevel === 0 &&
+			state.bracketLevel === 0 &&
+			(state.braceLevel > 0 || state.bracketLevel > 0 || state.jsonChunks.join('').trim().length === 0)
+		) {
+			// JSON пустой или не начался
+			state.inJson = false;
+			return;
 		}
 
 		// Добавляем перенос строки только если JSON не завершен
@@ -202,6 +210,17 @@ export class FileExtractor {
 		state: ExtractorState,
 		options: { includeLineNumbers: boolean; maxJsonSize: number },
 	): void {
+		state.jsonLineCount++;
+
+		// Ограничение на количество строк в JSON (защита от зависания)
+		if (state.jsonLineCount > 1000) {
+			if (process.env.NODE_ENV === 'development') {
+				console.warn(`JSON parsing exceeded 1000 lines at line ${state.jsonStartLine}`);
+			}
+			this.resetJsonState(state);
+			return;
+		}
+
 		// Проверка размера буфера (приблизительная для массива)
 		const estimatedSize = state.jsonChunks.length * 2; // средний размер символа
 		if (estimatedSize > options.maxJsonSize) {
@@ -212,8 +231,48 @@ export class FileExtractor {
 			return;
 		}
 
-		// Парсим строку
+		// Проверяем, не является ли эта строка очевидно не-JSON контентом
+		// Если строка выглядит как cookie (содержит = но не внутри строки JSON)
+		let hasEquals = false;
+		let checkForCookie = true;
+
 		for (let i = lineStart; i < lineEnd; i++) {
+			const char = content[i];
+			if (char === '"' && !state.escaped) {
+				checkForCookie = false; // Мы внутри строки, не проверяем на cookie
+				break;
+			}
+			if (char === '=' && checkForCookie) {
+				hasEquals = true;
+			}
+		}
+
+		// Если строка содержит = и не начинается с пробелов/табов (вероятно cookie)
+		if (hasEquals && checkForCookie) {
+			const firstNonWhitespace = this.findFirstNonWhitespace(content, lineStart, lineEnd);
+			if (firstNonWhitespace < lineEnd) {
+				const firstChar = content.charCodeAt(firstNonWhitespace);
+				// Не JSON символы в начале строки
+				if (firstChar !== 0x22 && firstChar !== 0x7b && firstChar !== 0x5b && firstChar !== 0x5d && firstChar !== 0x7d) {
+					// Вероятно это cookie, прерываем JSON парсинг
+					this.resetJsonState(state);
+					// Обрабатываем эту строку заново не как JSON
+					this.processLine(content, lineStart, lineEnd, results, state, options);
+					return;
+				}
+			}
+		}
+
+		// Для строк внутри JSON пропускаем ведущие пробелы/табы
+		let start = lineStart;
+		while (start < lineEnd) {
+			const code = content.charCodeAt(start);
+			if (code !== 0x20 && code !== 0x09) break; // не пробел и не таб
+			start++;
+		}
+
+		// Парсим строку
+		for (let i = start; i < lineEnd; i++) {
 			this.processJsonChar(content[i]!, state);
 
 			// Проверяем завершение JSON
@@ -227,6 +286,19 @@ export class FileExtractor {
 		if (state.inJson) {
 			state.jsonChunks.push('\n');
 		}
+	}
+
+	/**
+	 * Находит первый не-пробельный символ
+	 */
+	private static findFirstNonWhitespace(content: string, start: number, end: number): number {
+		for (let i = start; i < end; i++) {
+			const code = content.charCodeAt(i);
+			if (code !== 0x20 && code !== 0x09 && code !== 0x0d && code !== 0x0a) {
+				return i;
+			}
+		}
+		return end;
 	}
 
 	/**
@@ -302,6 +374,7 @@ export class FileExtractor {
 	private static resetJsonState(state: ExtractorState): void {
 		state.inJson = false;
 		state.jsonChunks = [];
+		state.jsonLineCount = 0;
 		state.braceLevel = 0;
 		state.bracketLevel = 0;
 		state.inString = false;
