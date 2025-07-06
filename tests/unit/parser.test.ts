@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'bun:test';
-import { CookieParser } from '../src/parser';
-import { CookieFormat } from '../src/types';
-import { FileExtractor } from '../src';
+import { CookieParser } from '../../src/parser';
+import { CookieFormat } from '../../src/types';
+import { FileExtractor } from '../../src';
 
 describe('CookieParser', () => {
 	describe('parse()', () => {
