@@ -54,11 +54,7 @@ export class CookieParser {
 						if (validationErrors.length === 0) {
 							result.cookies.push(parsedCookie as CookieRaw);
 							result.stats.valid++;
-							if (detection.format in result.stats.formats) {
-								result.stats.formats[detection.format as CookieFormat]++;
-							} else {
-								result.errors.push(`Line ${lineNumber}: Unknown format detected`);
-							}
+							result.stats.formats[detection.format as CookieFormat]++;
 						} else {
 							result.errors.push(...validationErrors.map((err) => err.error));
 						}
