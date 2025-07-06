@@ -5,11 +5,7 @@ import { WasmCookieDetector } from './wasm/wasm-detector';
 export class CookieFormatDetector {
 	private static wasmInitialized = false;
 	private static wasmAvailable = false;
-
-	// Статистика для отладки
-	private static wasmHits = 0;
-	private static fallbackHits = 0;
-	private static fallbackSamples: string[] = [];
+	private static initStarted = false;
 
 	// regex
 	private static readonly COOKIE_NAME_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -34,6 +30,20 @@ export class CookieFormatDetector {
 		const trimmed = line.trim();
 		if (trimmed.length === 0) return null;
 
+		// Инициализация WASM при первом вызове detect
+		if (!this.initStarted) {
+			this.initStarted = true;
+			queueMicrotask(async () => {
+				try {
+					await WasmCookieDetector.init();
+					this.wasmInitialized = true;
+					this.wasmAvailable = WasmCookieDetector.isAvailable();
+				} catch (error) {
+					console.warn('WASM background init failed:', error);
+				}
+			});
+		}
+
 		// Если WASM инициализирован - проверяем его доступность
 		if (this.wasmInitialized && !this.wasmAvailable) {
 			this.wasmAvailable = WasmCookieDetector.isAvailable();
@@ -42,60 +52,9 @@ export class CookieFormatDetector {
 		// WASM путь (если доступен)
 		if (this.wasmAvailable) {
 			const wasmResult = WasmCookieDetector.detect(trimmed);
-			if (wasmResult) {
-				this.wasmHits++;
-				return wasmResult;
-			} else {
-				// ДЕТАЛЬНАЯ ДИАГНОСТИКА КАЖДОГО FALLBACK:
-				this.fallbackHits++;
-
-				// Сохраняем ТОЧНУЮ строку (не обрезанную)
-				if (this.fallbackSamples.length < 10) {
-					this.fallbackSamples.push(trimmed);
-				}
-
-				// // ЛОГИРУЕМ первые несколько fallback:
-				// if (this.fallbackHits <= 5) {
-				// 	console.log(`FALLBACK #${this.fallbackHits}:`);
-				// 	console.log(`  String: "${trimmed}"`);
-				// 	console.log(`  Length: ${trimmed.length}`);
-				// 	console.log(`  Bytes: [${Array.from(new TextEncoder().encode(trimmed)).slice(0, 20).join(',')}...]`);
-				// 	console.log(`  First char: ${trimmed.charCodeAt(0)} ('${trimmed[0]}')`);
-				// 	console.log(`  Last char: ${trimmed.charCodeAt(trimmed.length - 1)} ('${trimmed[trimmed.length - 1]}')`);
-				// 	console.log('---');
-				// }
-
-				return this.detectFallback(trimmed);
-			}
+			if (wasmResult) return wasmResult;
 		}
-
-		// TypeScript fallback (если WASM недоступен)
-		this.fallbackHits++;
 		return this.detectFallback(trimmed);
-	}
-
-	/**
-	 * Статистика использования WASM vs fallback
-	 */
-	static getStats() {
-		const total = this.wasmHits + this.fallbackHits;
-		return {
-			wasmHits: this.wasmHits,
-			fallbackHits: this.fallbackHits,
-			total,
-			wasmPercentage: total > 0 ? ((this.wasmHits / total) * 100).toFixed(1) : '0',
-			wasmAvailable: this.wasmAvailable,
-			fallbackSamples: this.fallbackSamples,
-		};
-	}
-
-	/**
-	 * Сброс статистики
-	 */
-	static resetStats() {
-		this.wasmHits = 0;
-		this.fallbackHits = 0;
-		this.fallbackSamples = [];
 	}
 
 	/**
