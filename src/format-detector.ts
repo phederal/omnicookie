@@ -11,6 +11,9 @@ export class CookieFormatDetector {
 	private static fallbackHits = 0;
 	private static fallbackSamples: string[] = [];
 
+	// regex
+	private static readonly COOKIE_NAME_REGEX = /^[a-zA-Z0-9_-]+$/;
+
 	/**
 	 * Инициализация (вызывать при старте приложения)
 	 */
@@ -51,16 +54,16 @@ export class CookieFormatDetector {
 					this.fallbackSamples.push(trimmed);
 				}
 
-				// ЛОГИРУЕМ первые несколько fallback:
-				if (this.fallbackHits <= 5) {
-					console.log(`FALLBACK #${this.fallbackHits}:`);
-					console.log(`  String: "${trimmed}"`);
-					console.log(`  Length: ${trimmed.length}`);
-					console.log(`  Bytes: [${Array.from(new TextEncoder().encode(trimmed)).slice(0, 20).join(',')}...]`);
-					console.log(`  First char: ${trimmed.charCodeAt(0)} ('${trimmed[0]}')`);
-					console.log(`  Last char: ${trimmed.charCodeAt(trimmed.length - 1)} ('${trimmed[trimmed.length - 1]}')`);
-					console.log('---');
-				}
+				// // ЛОГИРУЕМ первые несколько fallback:
+				// if (this.fallbackHits <= 5) {
+				// 	console.log(`FALLBACK #${this.fallbackHits}:`);
+				// 	console.log(`  String: "${trimmed}"`);
+				// 	console.log(`  Length: ${trimmed.length}`);
+				// 	console.log(`  Bytes: [${Array.from(new TextEncoder().encode(trimmed)).slice(0, 20).join(',')}...]`);
+				// 	console.log(`  First char: ${trimmed.charCodeAt(0)} ('${trimmed[0]}')`);
+				// 	console.log(`  Last char: ${trimmed.charCodeAt(trimmed.length - 1)} ('${trimmed[trimmed.length - 1]}')`);
+				// 	console.log('---');
+				// }
 
 				return this.detectFallback(trimmed);
 			}
@@ -397,9 +400,11 @@ export class CookieFormatDetector {
 	 */
 	private static parseNetscapeFields(line: string): string[] {
 		const fields: string[] = [];
+		const indices: Array<[number, number]> = [];
 		let start = 0;
 		let inField = false;
 
+		// Сначала собираем только индексы
 		for (let i = 0; i <= line.length; i++) {
 			const char = i < line.length ? line.charCodeAt(i) : 0;
 			const isWhitespace = char === 0x09 || char === 0x20;
@@ -408,9 +413,14 @@ export class CookieFormatDetector {
 				start = i;
 				inField = true;
 			} else if ((isWhitespace || i === line.length) && inField) {
-				fields.push(line.slice(start, i));
+				indices.push([start, i]);
 				inField = false;
 			}
+		}
+
+		// Создаем строки только для нужного количества полей
+		for (const [start, end] of indices.slice(0, 7)) {
+			fields.push(line.slice(start, end));
 		}
 
 		return fields;
@@ -520,6 +530,6 @@ export class CookieFormatDetector {
 
 	private static looksLikeCookieName(name: string): boolean {
 		// Простые имена вроде cookie1, cookie2, session, csrf и т.д.
-		return name.length > 0 && name.length < 50 && /^[a-zA-Z0-9_-]+$/.test(name);
+		return name.length > 0 && name.length < 60 && this.COOKIE_NAME_REGEX.test(name);
 	}
 }
