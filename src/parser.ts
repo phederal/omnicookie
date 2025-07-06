@@ -54,7 +54,11 @@ export class CookieParser {
 						if (validationErrors.length === 0) {
 							result.cookies.push(parsedCookie as CookieRaw);
 							result.stats.valid++;
-							result.stats.formats[detection.format]++;
+							if (detection.format in result.stats.formats) {
+								result.stats.formats[detection.format as CookieFormat]++;
+							} else {
+								result.errors.push(`Line ${lineNumber}: Unknown format detected`);
+							}
 						} else {
 							result.errors.push(...validationErrors.map((err) => err.error));
 						}
@@ -128,71 +132,25 @@ export class CookieParser {
 		}
 	}
 
-	// private static splitChunks(content: string, chunkSize: number): string[] {
-	// 	const chunks: string[] = [];
-
-	// 	for (let i = 0; i < content.length; i += chunkSize) {
-	// 		let end = Math.min(i + chunkSize, content.length);
-
-	// 		// Ищем безопасное место для разреза
-	// 		if (end < content.length) {
-	// 			const separators = ['\n}]', '\n}', '\n];', '\n'];
-	// 			let bestEnd = end;
-
-	// 			// Ищем ближайший разделитель в пределах 2KB
-	// 			for (const sep of separators) {
-	// 				const sepIndex = content.indexOf(sep, end);
-	// 				if (sepIndex !== -1 && sepIndex - end < 2000) {
-	// 					bestEnd = sepIndex + sep.length;
-	// 					break;
-	// 				}
-	// 			}
-
-	// 			// Если не нашли разделитель, ищем простой перенос строки
-	// 			if (bestEnd === end) {
-	// 				const nextNewline = content.indexOf('\n', end);
-	// 				if (nextNewline !== -1 && nextNewline - end < 1000) {
-	// 					bestEnd = nextNewline + 1;
-	// 				}
-	// 			}
-
-	// 			end = bestEnd;
-	// 		}
-
-	// 		chunks.push(content.substring(i, end));
-	// 	}
-
-	// 	return chunks;
-	// }
-
 	private static *splitChunks(content: string, chunkSize: number): Generator<string> {
-		for (let i = 0; i < content.length; i += chunkSize) {
-			let end = Math.min(i + chunkSize, content.length);
+		let position = 0;
 
-			// Поиск безопасного места для разреза
+		while (position < content.length) {
+			let end = Math.min(position + chunkSize, content.length);
+
+			// Если не конец файла, ищем безопасное место для разреза
 			if (end < content.length) {
-				const separators = ['\n}]', '\n}', '\n];', '\n'];
-				let bestEnd = end;
+				// Ищем ближайший перенос строки НАЗАД от end
+				let newlinePos = content.lastIndexOf('\n', end);
 
-				for (const sep of separators) {
-					const sepIndex = content.indexOf(sep, end);
-					if (sepIndex !== -1 && sepIndex - end < 2000) {
-						bestEnd = sepIndex + sep.length;
-						break;
-					}
+				// Если нашли перенос строки в разумных пределах
+				if (newlinePos > position && end - newlinePos < 1000) {
+					end = newlinePos + 1; // +1 чтобы включить сам \n
 				}
-
-				if (bestEnd === end) {
-					const nextNewline = content.indexOf('\n', end);
-					if (nextNewline !== -1 && nextNewline - end < 1000) {
-						bestEnd = nextNewline + 1;
-					}
-				}
-
-				end = bestEnd;
 			}
 
-			yield content.substring(i, end);
+			yield content.substring(position, end);
+			position = end;
 		}
 	}
 }
