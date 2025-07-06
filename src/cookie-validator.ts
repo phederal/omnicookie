@@ -95,6 +95,8 @@ export class CookieValidator {
 	}
 
 	private static isValidDomain(domain: string): boolean {
+		if (domain === 'localhost' || domain.startsWith('localhost:')) return true;
+
 		// Домен может начинаться с точки для поддоменов
 		const cleanDomain = domain.startsWith('.') ? domain.slice(1) : domain;
 
