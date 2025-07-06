@@ -204,51 +204,102 @@ const testCases = [
 	'session=abc; csrf=xyz; Domain=example.com; Path=/',
 ];
 
-console.log(`Тестирование ${testCases.length} различных форматов cookies...\n`);
+//
+//
+//
 
-testCases.forEach((test, i) => {
-	const result = CookieFormatDetector.detect(test);
-	console.log(`Тест ${i + 1}:`);
-	console.log(`  Входная строка: "${test}"`);
-	console.log(`  Результат: ${result ? `${result.format}` : 'null'}`);
-	console.log('');
-});
+const ITERATIONS = 100;
+const MULTIPLIER = 1000;
 
-// Статистика по результатам
-const stats = {
-	total: testCases.length,
-	detected: 0,
-	json: 0,
-	netscape: 0,
-	'set-cookie': 0,
-	null: 0,
-};
+const expanded = [];
+for (let i = 0; i < MULTIPLIER; i++) {
+	expanded.push(...testCases);
+}
+console.log('\n');
+console.log(`Тестирование ${testCases.length} различных форматов cookies...`);
+console.log(`Всего тестов после умножения: ${expanded.length}`);
+
+(() => {
+	// one test
+	let totalTime = 0;
+	const resultLineArray: [number, string, string | null][] = [];
+	const startDetailed = performance.now();
+	testCases.forEach((test, i) => {
+		const result = CookieFormatDetector.detect(test);
+		if (result) {
+			resultLineArray.push([i, test, result.format]);
+		}
+	});
+	const endDetailed = performance.now();
+	// if (resultLineArray.length) {
+	// 	resultLineArray.forEach((r) => {
+	// 		console.log(`Тест ${r[0] + 1}:`);
+	// 		console.log(`  Входная строка: "${r[1]}"`);
+	// 		console.log(`  Результат: ${r[2] ? `${r[2]}` : 'null'}`);
+	// 		console.log('');
+	// 	});
+	// }
+	console.log(`\nВремя одного теста (без WASM): ${(endDetailed - startDetailed).toFixed(2)} мс`);
+})();
 
 await CookieFormatDetector.wasm();
+// if (CookieFormatDetector['wasmAvailable']) {
+// 	console.log('🚀 WASM Cookie Detector initialized');
+// }
 
-testCases.forEach((test) => {
+// one test
+let totalTime = 0;
+const resultLineArray: [number, string, string | null][] = [];
+const startDetailed = performance.now();
+testCases.forEach((test, i) => {
 	const result = CookieFormatDetector.detect(test);
-
 	if (result) {
-		stats.detected++;
-		if (result.format === 'set-cookie') {
-			stats['set-cookie']++;
-		} else {
-			stats[result.format]++;
-		}
-	} else {
-		stats.null++;
+		resultLineArray.push([i, test, result.format]);
 	}
 });
-(async () => {})();
+const endDetailed = performance.now();
+// if (resultLineArray.length) {
+// 	resultLineArray.forEach((r) => {
+// 		console.log(`Тест ${r[0] + 1}:`);
+// 		console.log(`  Входная строка: "${r[1]}"`);
+// 		console.log(`  Результат: ${r[2] ? `${r[2]}` : 'null'}`);
+// 		console.log('');
+// 	});
+// }
+console.log(`\nВремя одного теста (WASM): ${(endDetailed - startDetailed).toFixed(2)} мс`);
 
-console.log('\n=== СТАТИСТИКА ===');
-console.log(`Всего тестов: ${stats.total}`);
-console.log(`Определен формат: ${stats.detected} (${((stats.detected / stats.total) * 100).toFixed(1)}%)`);
-console.log(`JSON: ${stats.json}`);
-console.log(`Netscape: ${stats.netscape}`);
-console.log(`Set-Cookie: ${stats['set-cookie']}`);
-console.log(`Не определен: ${stats.null}`);
+// multiple tests
+for (let i = 0; i < ITERATIONS; i++) {
+	const stats = {
+		total: expanded.length,
+		detected: 0,
+		json: 0,
+		netscape: 0,
+		'set-cookie': 0,
+		null: 0,
+	};
+	const start = performance.now();
+	expanded.forEach((test) => {
+		const result = CookieFormatDetector.detect(test);
+		if (result) {
+			stats.detected++;
+			if (result.format === 'set-cookie') {
+				stats['set-cookie']++;
+			} else {
+				stats[result.format]++;
+			}
+		} else {
+			stats.null++;
+		}
+	});
+	const end = performance.now();
+	totalTime += end - start;
+}
+const avgTime = totalTime / ITERATIONS;
+console.log(`\n=== РЕЗУЛЬТАТ ===`);
+console.log(`Среднее время за проход: ${avgTime.toFixed(2)} мс`);
+console.log(`Итераций: ${ITERATIONS}`);
+console.log(`Всего тестов в одном прогоне: ${expanded.length}`);
 
 // Всего тестов: 128
 // Определен формат: 92 (71.9%)

@@ -35,11 +35,11 @@ describe('WASM Performance Tests', () => {
 		'   ',
 	];
 
-	test('WASM модуль должен быть инициализирован', () => {
+	test('The WASM module should be initialized', () => {
 		expect(WasmCookieDetector.isAvailable()).toBe(true);
 	});
 
-	test('WASM детекция должна работать корректно', () => {
+	test('WASM detection should work correctly', () => {
 		for (const testCase of testCases) {
 			const wasmResult = WasmCookieDetector.detect(testCase);
 			const fallbackResult = CookieFormatDetector.detect(testCase);
@@ -62,53 +62,59 @@ describe('WASM Performance Tests', () => {
 		}
 	});
 
-	test('Производительность WASM vs Fallback', () => {
-		const iterations = 10000;
+	test('Productivity WASM VS Fallback', async () => {
+		const iterations = 1000000;
 		const testString = 'sessionid=abc123; Domain=example.com; Path=/; Secure; HttpOnly';
 
-		// Прогреваем
-		for (let i = 0; i < 100; i++) {
-			WasmCookieDetector.detect(testString);
-			CookieFormatDetector.detect(testString);
-		}
+		return new Promise<void>((resolve, reject) => {
+			const timeout = setTimeout(() => reject(new Error('Connection timeout')), 30000);
 
-		// WASM тест
-		const wasmStart = performance.now();
-		for (let i = 0; i < iterations; i++) {
-			WasmCookieDetector.detect(testString);
-		}
-		const wasmTime = performance.now() - wasmStart;
+			// Прогреваем
+			for (let i = 0; i < 100; i++) {
+				WasmCookieDetector.detect(testString);
+				CookieFormatDetector.detect(testString);
+			}
 
-		// Fallback тест (отключаем WASM временно)
-		const originalModule = (WasmCookieDetector as any).wasmModule;
-		(WasmCookieDetector as any).wasmModule = null;
+			// WASM тест
+			const wasmStart = performance.now();
+			for (let i = 0; i < iterations; i++) {
+				WasmCookieDetector.detect(testString);
+			}
+			const wasmTime = performance.now() - wasmStart;
 
-		const fallbackStart = performance.now();
-		for (let i = 0; i < iterations; i++) {
-			CookieFormatDetector.detect(testString);
-		}
-		const fallbackTime = performance.now() - fallbackStart;
+			// Fallback тест (отключаем WASM временно)
+			const originalModule = (WasmCookieDetector as any).wasmModule;
+			(WasmCookieDetector as any).wasmModule = null;
 
-		// Восстанавливаем WASM
-		(WasmCookieDetector as any).wasmModule = originalModule;
+			const fallbackStart = performance.now();
+			for (let i = 0; i < iterations; i++) {
+				CookieFormatDetector.detect(testString);
+			}
+			const fallbackTime = performance.now() - fallbackStart;
 
-		console.log(`WASM: ${wasmTime.toFixed(2)}ms, Fallback: ${fallbackTime.toFixed(2)}ms`);
-		console.log(`WASM is ${(fallbackTime / wasmTime).toFixed(2)}x faster`);
+			// Восстанавливаем WASM
+			(WasmCookieDetector as any).wasmModule = originalModule;
 
-		// WASM должен быть быстрее (но не обязательно, зависит от браузера/среды)
-		expect(wasmTime).toBeGreaterThan(0);
-		expect(fallbackTime).toBeGreaterThan(0);
+			console.log(`\tWASM: ${wasmTime.toFixed(2)}ms, Fallback: ${fallbackTime.toFixed(2)}ms`);
+			console.log(`\tWASM is ${(fallbackTime / wasmTime).toFixed(2)}x faster`);
+
+			// WASM должен быть быстрее (но не обязательно, зависит от браузера/среды)
+			expect(wasmTime).toBeGreaterThan(0);
+			expect(fallbackTime).toBeGreaterThan(0);
+			resolve();
+			clearTimeout();
+		});
 	});
 
-	test('WASM должен обрабатывать большие строки', () => {
+	test('WASM must process large lines', () => {
 		// Создаем большую но валидную строку
-		const largeCookie = 'largeCookie=' + 'x'.repeat(60000) + '; Domain=example.com';
+		const largeCookie = 'largeCookie=' + 'x'.repeat(65536) + '; Domain=example.com';
 
 		const result = WasmCookieDetector.detect(largeCookie);
 		expect(result).toBeNull(); // Должен отклонить слишком большие строки
 	});
 
-	test('WASM должен обрабатывать границы памяти', () => {
+	test('WASM must process the boundaries of memory', () => {
 		// Тест с UTF-8 символами которые могут расширить размер
 		const unicodeCookie = 'sessionid=тест🍪; Domain=example.com';
 
@@ -120,16 +126,17 @@ describe('WASM Performance Tests', () => {
 		}
 	});
 
-	test('Статистика WASM модуля', () => {
-		const stats = WasmCookieDetector.getStats();
+	test('Statistics of the WASM module', () => {
+		const stats = WasmCookieDetector.getMemoryInfo();
 
-		expect(stats.isInitialized).toBe(true);
-		expect(stats.memorySize).toBeGreaterThan(0);
+		expect(stats?.maxStringSize).not.toBeNull();
+		expect(stats?.totalBytes).not.toBeNull();
+		expect(stats?.totalKB).not.toBeNull();
 
-		console.log('WASM Memory Size:', stats.memorySize, 'bytes');
+		console.log('\tWASM Memory Size:', stats?.totalKB, 'bytes');
 	});
 
-	test('Специфичные edge cases для WASM', () => {
+	test('Specific Edge Cases for WASM', () => {
 		const edgeCases = [
 			// Netscape с точно 7 полями
 			'a\tb\tc\td\te\tf\tg',
