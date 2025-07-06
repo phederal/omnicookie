@@ -74,9 +74,9 @@ export class WasmCookieDetector {
 			return this.mapWasmResult(result, line);
 		} catch (error) {
 			// В production убираем console.warn для производительности
-			// if (process.env.NODE_ENV === 'development') {
-			console.warn('WASM detection failed:', error);
-			// }
+			if (process.env.NODE_ENV === 'development') {
+				console.warn('WASM detection failed:', error);
+			}
 			return null;
 		}
 	}
