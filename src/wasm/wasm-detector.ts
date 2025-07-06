@@ -4,13 +4,17 @@ import type { FormatDetectionResult } from '../types';
 export class WasmCookieDetector {
 	private static wasmModule: WebAssembly.Instance | null = null;
 	private static memory: WebAssembly.Memory | null = null;
+	private static memoryView: Uint8Array | null = null;
+	private static lastBufferSize = 0;
 	private static isInitializing = false;
 	private static initPromise: Promise<void> | null = null;
 
+	//
 	// Статический encoder для производительности
 	private static textEncoder = new TextEncoder();
-	private static readonly MAX_WASM_INPUT = 64 * 1024; // (Default 65536 bytes - 64kb)
+	private static readonly MAX_WASM_INPUT = 64 * 1024; // 64kb
 
+	//
 	// Константы форматов (соответствуют WASM)
 	private static readonly FORMAT_UNKNOWN = 0;
 	private static readonly FORMAT_JSON = 1;
@@ -35,15 +39,11 @@ export class WasmCookieDetector {
 			// Загружаем скомпилированный WASM файл
 			const wasmPath = new URL('./wasm-detector.wasm', import.meta.url);
 			const wasmBytes = await fetch(wasmPath).then((r) => r.arrayBuffer());
-
 			const wasmModule = await WebAssembly.instantiate(wasmBytes);
 
 			this.wasmModule = wasmModule.instance;
 			this.memory = wasmModule.instance.exports.memory as WebAssembly.Memory;
-
-			console.log('🚀 WASM Cookie Detector initialized');
 		} catch (error) {
-			console.warn('⚠️ WASM Cookie Detector not initialized, fallback:', error);
 			this.wasmModule = null;
 		}
 	}
@@ -58,16 +58,14 @@ export class WasmCookieDetector {
 		try {
 			// Кодируем строку
 			const bytes = this.textEncoder.encode(line);
-			const memorySize = this.memory.buffer.byteLength;
 
-			// Только если реально не помещается
-			if (bytes.length > memorySize - 1024) {
-				return null;
+			// Кэшируем view и обновляем только при изменении размера
+			if (!this.memoryView || this.memory.buffer.byteLength !== this.lastBufferSize) {
+				this.memoryView = new Uint8Array(this.memory.buffer);
+				this.lastBufferSize = this.memory.buffer.byteLength;
 			}
 
-			// Проверяем что строка помещается в память (оставляем запас в 1KB)
-			const memoryView = new Uint8Array(this.memory.buffer);
-			memoryView.set(bytes, 0);
+			this.memoryView.set(bytes, 0);
 
 			// Вызываем WASM функцию
 			const detectFormat = this.wasmModule.exports.detectFormat as (ptr: number, len: number) => number;
@@ -76,9 +74,9 @@ export class WasmCookieDetector {
 			return this.mapWasmResult(result, line);
 		} catch (error) {
 			// В production убираем console.warn для производительности
-			if (process.env.NODE_ENV === 'development') {
-				console.warn('WASM detection failed:', error);
-			}
+			// if (process.env.NODE_ENV === 'development') {
+			console.warn('WASM detection failed:', error);
+			// }
 			return null;
 		}
 	}

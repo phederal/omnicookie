@@ -104,7 +104,7 @@
 
     ;; Оптимизированное сканирование для длинных строк
     ;; Ограничиваем анализ первыми 1000 символами для производительности
-    (local.set $len (call $min (local.get $len) (i32.const 1000)))
+    ;; (local.set $len (call $min (local.get $len) (i32.const 1000)))
 
     ;; Сканирование строки для подсчета структуры с bounds checking
     (block $scan_done
