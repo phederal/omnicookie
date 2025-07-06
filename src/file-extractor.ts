@@ -8,7 +8,7 @@ interface ExtractorOptions {
 
 interface ExtractorState {
 	// JSON parsing state
-	jsonBuffer: string;
+	jsonChunks: string[];
 	jsonStartIndex: number;
 	jsonStartLine: number;
 	braceLevel: number;
@@ -35,7 +35,7 @@ export class FileExtractor {
 
 		const results: FormatDetectionResult[] = [];
 		const state: ExtractorState = {
-			jsonBuffer: '',
+			jsonChunks: [],
 			jsonStartIndex: 0,
 			jsonStartLine: 1,
 			braceLevel: 0,
@@ -85,7 +85,7 @@ export class FileExtractor {
 		}
 
 		// Обработка незакрытых JSON
-		if (state.inJson && state.jsonBuffer.length > 0) {
+		if (state.inJson && state.jsonChunks.length > 0) {
 			this.tryCompleteJson(results, state, options);
 		}
 	}
@@ -166,7 +166,7 @@ export class FileExtractor {
 	 */
 	private static startJsonParsing(content: string, lineStart: number, lineEnd: number, state: ExtractorState): void {
 		state.inJson = true;
-		state.jsonBuffer = '';
+		state.jsonChunks = [];
 		state.jsonStartLine = state.currentLine;
 		state.jsonStartIndex = state.currentIndex;
 		state.braceLevel = 0;
@@ -179,7 +179,7 @@ export class FileExtractor {
 			this.processJsonChar(content[i]!, state);
 
 			// Если JSON завершился на первой строке
-			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonBuffer.length > 0) {
+			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonChunks.length > 0) {
 				state.inJson = false;
 				return;
 			}
@@ -187,7 +187,7 @@ export class FileExtractor {
 
 		// Добавляем перенос строки только если JSON не завершен
 		if (state.inJson) {
-			state.jsonBuffer += '\n';
+			state.jsonChunks.push('\n');
 		}
 	}
 
@@ -202,8 +202,9 @@ export class FileExtractor {
 		state: ExtractorState,
 		options: { includeLineNumbers: boolean; maxJsonSize: number },
 	): void {
-		// Проверка размера буфера
-		if (state.jsonBuffer.length > options.maxJsonSize) {
+		// Проверка размера буфера (приблизительная для массива)
+		const estimatedSize = state.jsonChunks.length * 2; // средний размер символа
+		if (estimatedSize > options.maxJsonSize) {
 			if (process.env.NODE_ENV === 'development') {
 				console.warn(`JSON buffer exceeded ${options.maxJsonSize} bytes at line ${state.jsonStartLine}`);
 			}
@@ -216,7 +217,7 @@ export class FileExtractor {
 			this.processJsonChar(content[i]!, state);
 
 			// Проверяем завершение JSON
-			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonBuffer.length > 0) {
+			if (!state.inString && state.braceLevel === 0 && state.bracketLevel === 0 && state.jsonChunks.length > 0) {
 				this.tryCompleteJson(results, state, options);
 				return;
 			}
@@ -224,7 +225,7 @@ export class FileExtractor {
 
 		// Добавляем перенос строки если JSON не завершен
 		if (state.inJson) {
-			state.jsonBuffer += '\n';
+			state.jsonChunks.push('\n');
 		}
 	}
 
@@ -234,24 +235,24 @@ export class FileExtractor {
 	private static processJsonChar(char: string, state: ExtractorState): void {
 		if (state.escaped) {
 			state.escaped = false;
-			state.jsonBuffer += char;
+			state.jsonChunks.push(char);
 			return;
 		}
 
 		if (char === '\\' && state.inString) {
 			state.escaped = true;
-			state.jsonBuffer += char;
+			state.jsonChunks.push(char);
 			return;
 		}
 
 		if (char === '"' && !state.escaped) {
 			state.inString = !state.inString;
-			state.jsonBuffer += char;
+			state.jsonChunks.push(char);
 			return;
 		}
 
 		if (state.inString) {
-			state.jsonBuffer += char;
+			state.jsonChunks.push(char);
 			return;
 		}
 
@@ -259,22 +260,22 @@ export class FileExtractor {
 		switch (char) {
 			case '{':
 				state.braceLevel++;
-				state.jsonBuffer += char;
+				state.jsonChunks.push(char);
 				break;
 			case '}':
 				state.braceLevel--;
-				state.jsonBuffer += char;
+				state.jsonChunks.push(char);
 				break;
 			case '[':
 				state.bracketLevel++;
-				state.jsonBuffer += char;
+				state.jsonChunks.push(char);
 				break;
 			case ']':
 				state.bracketLevel--;
-				state.jsonBuffer += char;
+				state.jsonChunks.push(char);
 				break;
 			default:
-				state.jsonBuffer += char;
+				state.jsonChunks.push(char);
 		}
 	}
 
@@ -282,11 +283,14 @@ export class FileExtractor {
 	 * Попытка завершить JSON парсинг
 	 */
 	private static tryCompleteJson(results: FormatDetectionResult[], state: ExtractorState, options: { includeLineNumbers: boolean }): void {
-		const jsonString = state.jsonBuffer.trim();
-		if (jsonString) {
-			const detection = CookieFormatDetector.detect(jsonString);
-			if (detection && detection.format === 'json') {
-				this.addResult(jsonString, detection, results, state, options);
+		if (state.jsonChunks.length > 0) {
+			// Собираем JSON из частей
+			const jsonString = state.jsonChunks.join('').trim();
+			if (jsonString) {
+				const detection = CookieFormatDetector.detect(jsonString);
+				if (detection && detection.format === 'json') {
+					this.addResult(jsonString, detection, results, state, options);
+				}
 			}
 		}
 		this.resetJsonState(state);
@@ -297,7 +301,7 @@ export class FileExtractor {
 	 */
 	private static resetJsonState(state: ExtractorState): void {
 		state.inJson = false;
-		state.jsonBuffer = '';
+		state.jsonChunks = [];
 		state.braceLevel = 0;
 		state.bracketLevel = 0;
 		state.inString = false;
