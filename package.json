@@ -4,8 +4,10 @@
   "module": "src/index.ts",
   "type": "module",
   "scripts": {
+    "build:wasm": "bun run src/wasm/build-wasm.ts",
     "test": "bun test",
-    "test:parser": "bun test parser"
+    "test:parser": "bun test parser",
+    "test:wasm": "bun test wasm"
   },
   "devDependencies": {
     "@types/bun": "latest"
