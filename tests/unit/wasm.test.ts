@@ -106,12 +106,57 @@ describe('WASM Performance Tests', () => {
 		});
 	});
 
-	test('WASM must process large lines', () => {
-		// Создаем большую но валидную строку
-		const largeCookie = 'largeCookie=' + 'x'.repeat(65536) + '; Domain=example.com';
+	test('WASM must correctly handle size boundaries', () => {
+		// Точный расчет размера в байтах
+		const encoder = new TextEncoder();
 
-		const result = WasmCookieDetector.detect(largeCookie);
-		expect(result).toBeNull(); // Должен отклонить слишком большие строки
+		// Создаем строку, которая в UTF-8 будет ровно 65536 байт
+		let testString = 'cookie=';
+		while (encoder.encode(testString).length < 65530) {
+			testString += 'x';
+		}
+		testString += '; Domain=example.com';
+
+		const exactSize = encoder.encode(testString).length;
+		console.log(`Test string size: ${exactSize} bytes`);
+
+		// На границе лимита
+		const resultAtLimit = WasmCookieDetector.detect(testString);
+		if (exactSize <= 65536) {
+			expect(resultAtLimit).not.toBeNull();
+		} else {
+			expect(resultAtLimit).toBeNull();
+		}
+
+		// Превышение лимита
+		const oversized = testString + 'x'.repeat(1000);
+		const resultOversized = WasmCookieDetector.detect(oversized);
+		expect(resultOversized).toBeNull();
+	});
+
+	test('WASM should handle UTF-8 multibyte characters correctly', () => {
+		const testCases = [
+			{
+				cookie: 'name=значение; Domain=example.com',
+				description: 'Cyrillic',
+			},
+			{
+				cookie: 'name=🍪🎉; Domain=example.com',
+				description: 'Emoji',
+			},
+			{
+				cookie: 'name=你好世界; Domain=example.com',
+				description: 'Chinese',
+			},
+		];
+
+		for (const { cookie, description } of testCases) {
+			const wasmResult = WasmCookieDetector.detect(cookie);
+			const fallbackResult = CookieFormatDetector['detectFallback'](cookie);
+
+			expect(wasmResult?.format).toBe(fallbackResult?.format!);
+			expect(wasmResult?.format).toBe(CookieFormat.SET_COOKIE);
+		}
 	});
 
 	test('WASM must process the boundaries of memory', () => {

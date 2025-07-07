@@ -3,7 +3,7 @@ import { FileExtractor } from '../../src/file-extractor';
 import { CookieFormat } from '../../src/types';
 
 describe('FileExtractor', () => {
-	describe('Basic functionality', () => {
+	describe('Main', () => {
 		test('should extract simple SetCookie format', () => {
 			const content = 'sessionid=abc123; Domain=example.com; Path=/; Secure';
 			const result = FileExtractor.extractCookieLines(content);
@@ -214,7 +214,7 @@ cookie2=value2
 		});
 	});
 
-	describe('Performance optimizations', () => {
+	describe('Performance', () => {
 		test('should handle large files efficiently', () => {
 			// Создаем файл с 1000 cookies
 			const cookies = [];
@@ -242,7 +242,7 @@ cookie2=value2
 		});
 	});
 
-	describe('JSON parsing state machine', () => {
+	describe('JSON parsing', () => {
 		test('should handle nested JSON structures', () => {
 			const content = `
 {

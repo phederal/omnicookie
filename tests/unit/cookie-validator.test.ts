@@ -2,8 +2,8 @@ import { describe, test, expect } from 'bun:test';
 import { CookieValidator } from '../../src/cookie-validator';
 import type { CookieRaw } from '../../src/types';
 
-describe('CookieValidator', () => {
-	describe('Required fields validation', () => {
+describe('Validator', () => {
+	describe('Required fields', () => {
 		test('should accept valid cookie with all required fields', () => {
 			const cookie: Partial<CookieRaw> = {
 				name: 'sessionid',
@@ -480,6 +480,104 @@ describe('CookieValidator', () => {
 				const errors = CookieValidator.validate(cookie, 1, 'test');
 				expect(errors).toHaveLength(0);
 			});
+		});
+	});
+
+	describe('Boundary value tests', () => {
+		test('should accept cookie value at maximum length', () => {
+			const maxValue = 'x'.repeat(4096);
+			const cookie: Partial<CookieRaw> = {
+				name: 'test',
+				value: maxValue,
+				domain: 'example.com',
+			};
+
+			const errors = CookieValidator.validate(cookie, 1, 'test');
+			expect(errors).toHaveLength(0);
+		});
+
+		test('should reject cookie value over maximum length', () => {
+			const tooLongValue = 'x'.repeat(4097);
+			const cookie: Partial<CookieRaw> = {
+				name: 'test',
+				value: tooLongValue,
+				domain: 'example.com',
+			};
+
+			const errors = CookieValidator.validate(cookie, 1, 'test');
+			expect(errors.length).toBeGreaterThan(0);
+			expect(errors[0]?.error).toContain('Invalid cookie value');
+		});
+
+		test('should handle expires at unix epoch', () => {
+			const cookie: Partial<CookieRaw> = {
+				name: 'test',
+				value: 'value',
+				domain: 'example.com',
+				expires: 0, // Session cookie
+			};
+
+			const errors = CookieValidator.validate(cookie, 1, 'test');
+			expect(errors).toHaveLength(0);
+		});
+
+		test('should handle various timestamp boundaries', () => {
+			const testCases = [
+				{ expires: 1, valid: true }, // 1 second after epoch
+				{ expires: 2147483647, valid: true }, // Max 32-bit timestamp
+				{ expires: 4102444800, valid: false }, // Year 2100
+				{ expires: -1, valid: false }, // Negative
+			];
+
+			for (const { expires, valid } of testCases) {
+				const cookie: Partial<CookieRaw> = {
+					name: 'test',
+					value: 'value',
+					domain: 'example.com',
+					expires,
+				};
+
+				const errors = CookieValidator.validate(cookie, 1, `expires: ${expires}`);
+
+				if (valid) {
+					expect(errors).toHaveLength(0);
+				} else {
+					expect(errors.length).toBeGreaterThan(0);
+					expect(errors[0]?.error).toContain('Invalid expires');
+				}
+			}
+		});
+	});
+
+	describe('Empty vs undefined value handling', () => {
+		test('should document the difference between empty string and undefined value', () => {
+			// undefined/null - отклоняется
+			const undefinedValue: Partial<CookieRaw> = {
+				name: 'test',
+				domain: 'example.com',
+				// value отсутствует
+			};
+
+			const nullValue: Partial<CookieRaw> = {
+				name: 'test',
+				value: null as any,
+				domain: 'example.com',
+			};
+
+			// Пустая строка - принимается
+			const emptyValue: Partial<CookieRaw> = {
+				name: 'test',
+				value: '',
+				domain: 'example.com',
+			};
+
+			const errorsUndefined = CookieValidator.validate(undefinedValue, 1, 'undefined');
+			const errorsNull = CookieValidator.validate(nullValue, 1, 'null');
+			const errorsEmpty = CookieValidator.validate(emptyValue, 1, 'empty');
+
+			expect(errorsUndefined.length).toBeGreaterThan(0);
+			expect(errorsNull.length).toBeGreaterThan(0);
+			expect(errorsEmpty).toHaveLength(0); // Пустая строка валидна
 		});
 	});
 });

@@ -1,14 +1,15 @@
 import { describe, test, expect, beforeAll } from 'bun:test';
 import { CookieFormatDetector } from '../../src/format-detector';
 import { CookieFormat } from '../../src/types';
+import { SetCookieParser } from '../../src';
 
-describe('CookieFormatDetector', () => {
+describe('Format Detector', () => {
 	// Инициализация WASM если доступен
 	beforeAll(async () => {
 		await CookieFormatDetector.wasm();
 	});
 
-	describe('JSON format detection', () => {
+	describe('JSON', () => {
 		test('should detect simple JSON object', () => {
 			const result = CookieFormatDetector.detect('{"name":"test","value":"123","domain":"example.com"}');
 			expect(result).not.toBeNull();
@@ -51,19 +52,6 @@ describe('CookieFormatDetector', () => {
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
 
-		test('should detect empty JSON object as JSON', () => {
-			// Детектор определяет формат, а не валидность содержимого
-			const result = CookieFormatDetector.detect('{}');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.JSON);
-		});
-
-		test('should detect empty JSON array as JSON', () => {
-			const result = CookieFormatDetector.detect('[]');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.JSON);
-		});
-
 		test('should reject empty JSON object', () => {
 			const result = CookieFormatDetector.detect('{}');
 			expect(result).not.toBeNull();
@@ -75,9 +63,31 @@ describe('CookieFormatDetector', () => {
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
+
+		test('should detect nested empty JSON structures', () => {
+			const cases = ['{"cookies":[]}', '[{}]', '{"data":{"cookies":[]}}'];
+
+			for (const testCase of cases) {
+				const result = CookieFormatDetector.detect(testCase);
+				expect(result).not.toBeNull();
+				expect(result?.format).toBe(CookieFormat.JSON);
+			}
+		});
+
+		test('should detect line with multiple cookies as SetCookie format', () => {
+			// Детектор определяет формат, валидация происходит позже
+			const result = CookieFormatDetector.detect('cookie1=value1; cookie2=value2');
+			expect(result).not.toBeNull();
+			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
+
+			// Но парсер должен отклонить такие строки
+			const parsed = SetCookieParser.parse('cookie1=value1; cookie2=value2');
+			// SetCookieParser вернет только первый cookie
+			expect(parsed?.name).toBe('cookie1');
+		});
 	});
 
-	describe('Netscape format detection', () => {
+	describe('Netscape', () => {
 		test('should detect standard Netscape format', () => {
 			const result = CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t1234567890\tsessionid\tabc123');
 			expect(result).not.toBeNull();
@@ -151,7 +161,7 @@ describe('CookieFormatDetector', () => {
 		});
 	});
 
-	describe('SetCookie format detection', () => {
+	describe('SetCookie', () => {
 		test('should detect simple SetCookie', () => {
 			const result = CookieFormatDetector.detect('sessionid=abc123');
 			expect(result).not.toBeNull();
@@ -216,7 +226,7 @@ describe('CookieFormatDetector', () => {
 		});
 	});
 
-	describe('Comments and invalid formats', () => {
+	describe('Comments & Invalids', () => {
 		test('should reject # comments', () => {
 			const result = CookieFormatDetector.detect('# This is a comment');
 			expect(result).toBeNull();
@@ -295,7 +305,7 @@ describe('CookieFormatDetector', () => {
 		});
 	});
 
-	describe('Priority and ambiguous cases', () => {
+	describe('Priority cases', () => {
 		test('should not confuse SetCookie attributes with multiple cookies', () => {
 			const result = CookieFormatDetector.detect('sessionid=abc; Max-Age=3600; Domain=example.com');
 			expect(result).not.toBeNull();
