@@ -531,11 +531,11 @@ const runDetailedTest = async (name: string, testCases: string[], useWasm: boole
 		iterations,
 		totalTime,
 		avgTime,
-		minTime,
-		maxTime,
+		minTime: minTime as number,
+		maxTime: maxTime as number,
 		opsPerSec,
-		percentile95,
-		percentile99,
+		percentile95: percentile95 as number,
+		percentile99: percentile99 as number,
 	};
 };
 
@@ -655,8 +655,8 @@ const printFormatDistribution = (testCases: string[]) => {
 		unknown: 0,
 	};
 
-	const netscapes = [];
-	const setcookies = [];
+	// const netscapes: string[] = [];
+	// const setcookies: string[] = [];
 
 	testCases.forEach((test) => {
 		const result = CookieFormatDetector.detect(test);
@@ -666,11 +666,11 @@ const printFormatDistribution = (testCases: string[]) => {
 					results.json++;
 					break;
 				case 'netscape':
-					netscapes.push(test);
+					// netscapes.push(test);
 					results.netscape++;
 					break;
 				case 'set-cookie':
-					setcookies.push(test);
+					// setcookies.push(test);
 					results.setCookie++;
 					break;
 			}
@@ -679,7 +679,7 @@ const printFormatDistribution = (testCases: string[]) => {
 		}
 	});
 
-	Bun.write('./data2.json', JSON.stringify([...netscapes, ...setcookies]));
+	// Bun.write('./data2.json', JSON.stringify([...netscapes, ...setcookies]));
 
 	const total = testCases.length;
 	console.log(`  JSON:      ${results.json} (${((results.json / total) * 100).toFixed(1)}%)`);
