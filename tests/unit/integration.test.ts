@@ -6,7 +6,7 @@ import { JsonParser } from '../../src/parsers/json-parser';
 import { CookieValidator } from '../../src/cookie-validator';
 import { CookieFormat } from '../../src/types';
 
-describe('Pipelines', () => {
+describe('Integration', () => {
 	test('should handle invalid boolean in Netscape format', () => {
 		const line = 'example.com\tINVALID\t/\tNOTBOOL\t1234567890\tsessionid\tabc123';
 
@@ -46,9 +46,7 @@ describe('Pipelines', () => {
 			expect(result.errors.length).toBeGreaterThanOrEqual(0);
 		}
 	});
-});
 
-describe('Errors', () => {
 	test('should collect all validation errors', () => {
 		const content = `
                 =noname; Domain=example.com

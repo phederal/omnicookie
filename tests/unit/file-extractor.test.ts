@@ -2,7 +2,7 @@ import { describe, test, expect } from 'bun:test';
 import { FileExtractor } from '../../src/file-extractor';
 import { CookieFormat } from '../../src/types';
 
-describe('FileExtractor', () => {
+describe('File Extractor', () => {
 	describe('Main', () => {
 		test('should extract simple SetCookie format', () => {
 			const content = 'sessionid=abc123; Domain=example.com; Path=/; Secure';
