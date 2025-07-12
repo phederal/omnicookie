@@ -15,7 +15,7 @@ export interface CookieInit {
 
 export interface CookieRaw {
 	name: string;
-	value?: string;
+	value: string;
 	domain?: string; // Defaults to '/'. To allow the browser to set the path, use an empty string.
 	path?: string;
 	expires?: number;
