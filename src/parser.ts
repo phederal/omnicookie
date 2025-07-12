@@ -11,6 +11,10 @@ export class CookieParser {
 		if (!config) config = {};
 		if (typeof config.chunk === 'undefined') config.chunk = 50000;
 
+		if (typeof fileContent === 'object') {
+			fileContent = JSON.stringify(fileContent);
+		}
+
 		// Automatically use chunks for large files // >250KB
 		if (config.forceChunks || fileContent.length > config.chunk * 5) {
 			return this.parseWithChunks(fileContent, config);
