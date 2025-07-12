@@ -129,6 +129,7 @@ export class Cookie {
 		if (options.secure !== undefined) this.secure = options.secure;
 		if (options.httpOnly !== undefined) this.httpOnly = options.httpOnly;
 		if (options.sameSite !== undefined) this.sameSite = options.sameSite;
+		if (options.partitioned !== undefined) this.partitioned = options.partitioned;
 	}
 
 	/**
@@ -225,6 +226,7 @@ export class Cookie {
 
 		if (this.domain) result.domain = this.domain;
 		if (this.maxAge !== undefined) result.maxAge = this.maxAge;
+		if (this.partitioned) result.partitioned = this.partitioned;
 
 		// Обрабатываем expires - может быть number, Date или string
 		if (this.expires) {
