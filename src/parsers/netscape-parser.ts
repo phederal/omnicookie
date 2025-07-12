@@ -1,4 +1,5 @@
 import type { CookieRaw } from '../types';
+import { normalizeDomain } from '../utils';
 
 export class NetscapeParser {
 	static parse(line: string): Partial<CookieRaw> | null {
@@ -35,8 +36,10 @@ export class NetscapeParser {
 
 		const [domain, includeSubdomains, path, secure, expires, name, value] = parts;
 
+		const isSubdomain = domain!.split('.').length > 2;
+
 		return {
-			domain: includeSubdomains === 'TRUE' ? '.' + domain : domain,
+			domain: normalizeDomain(includeSubdomains === 'TRUE' && !isSubdomain ? '.' + domain! : domain!),
 			path: path || '/',
 			secure: secure === 'TRUE',
 			expires: parseInt(expires!, 10) || 0,

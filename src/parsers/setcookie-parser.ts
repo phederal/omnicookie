@@ -1,4 +1,5 @@
 import type { CookieRaw } from '../types';
+import { normalizeDomain } from '../utils';
 
 export class SetCookieParser {
 	static parse(line: string): Partial<CookieRaw> | null {
@@ -65,7 +66,7 @@ export class SetCookieParser {
 
 					switch (attrName) {
 						case 'domain':
-							cookie.domain = attrValue;
+							cookie.domain = normalizeDomain(attrValue);
 							break;
 						case 'path':
 							cookie.path = attrValue;
