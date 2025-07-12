@@ -6,7 +6,9 @@
   "scripts": {
     "build:wasm": "bun run src/wasm/build-wasm.ts",
     "bench": "bun run bench/index.ts",
+    "bench:debug": "bun run bench/debug.ts",
     "benchmark": "bun run bench/index.ts",
+    "benchmark:debug": "bun run bench/debug.ts",
     "test": "bun test",
     "test:wasm": "bun test wasm",
     "test:parser": "bun test parser",
