@@ -2,16 +2,29 @@
   "name": "cookie.ts",
   "description": "Cookie parser for all formats. Json, Netspace, SetCookie, String.",
   "version": "1.0.0",
-  "module": "src/index.ts",
   "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "default": "./src/index.ts",
-      "import": "./src/index.ts"
-    }
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
+    "build": "bun run build:ts && bun run build:wasm && bun run build:copy-wasm",
+    "build:ts": "tsc",
     "build:wasm": "bun run src/wasm/build-wasm.ts",
+    "build:copy-wasm": "bun run scripts/copy-wasm.ts",
     "bench": "bun run bench/index.ts",
     "bench:debug": "bun run bench/debug.ts",
     "benchmark": "bun run bench/index.ts",
@@ -21,10 +34,12 @@
     "test:parser": "bun test parser",
     "test:extractor": "bun test file-extractor",
     "test:detector": "bun test format-detector",
-    "test:validator": "bun test cookie-validator"
+    "test:validator": "bun test cookie-validator",
+    "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "typescript": "^5"
   },
   "peerDependencies": {
     "typescript": "^5"
