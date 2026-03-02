@@ -186,7 +186,10 @@ export class Cookie {
 		const includeSubdomains = this.domain?.startsWith('.') ? 'TRUE' : 'FALSE';
 
 		// Убираем точку из domain для Netscape формата
-		const cleanDomain = this.domain?.startsWith('.') ? this.domain.substring(1) : this.domain || '';
+		// const cleanDomain = this.domain?.startsWith('.') ? this.domain.substring(1) : this.domain || '';
+		
+		// Сохраняем domain как есть для Netscape формата (включая точку)
+		const cleanDomain = this.domain || '';
 
 		const path = this.path || '/';
 		const secure = this.secure ? 'TRUE' : 'FALSE';

@@ -35,7 +35,7 @@ export class SetCookieParser {
 		const cookie: Partial<CookieRaw> = {
 			name,
 			value,
-			domain: 'localhost', // default domain
+			// domain: 'localhost', // default domain
 		};
 
 		// Быстрый парсинг атрибутов если есть

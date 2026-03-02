@@ -1,8 +1,15 @@
 {
   "name": "cookie.ts",
   "description": "Cookie parser for all formats. Json, Netspace, SetCookie, String.",
+  "version": "1.0.0",
   "module": "src/index.ts",
   "type": "module",
+  "exports": {
+    ".": {
+      "default": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
   "scripts": {
     "build:wasm": "bun run src/wasm/build-wasm.ts",
     "bench": "bun run bench/index.ts",

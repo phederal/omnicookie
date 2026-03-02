@@ -15,7 +15,7 @@ export class JsonParser {
 				const cookie: Partial<CookieRaw & { includeSubdomains: boolean }> = {
 					name: item.name,
 					value: String(item.value),
-					domain: item.domain || 'localhost',
+					domain: item.domain,
 				};
 
 				// Копируем остальные поля если есть

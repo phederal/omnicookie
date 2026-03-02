@@ -7,7 +7,7 @@ import { SetCookieParser } from './parsers/setcookie-parser';
 import { JsonParser } from './parsers/json-parser';
 
 export class CookieParser {
-	static parse(fileContent: string, config?: ParserConfig) {
+	static parse(fileContent: string | object, config?: ParserConfig) {
 		if (!config) config = {};
 		if (typeof config.chunk === 'undefined') config.chunk = 50000;
 
