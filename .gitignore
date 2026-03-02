@@ -3,6 +3,8 @@ node_modules
 
 # output
 out
+dev
+# dist is kept for publishing, only clear it manually
 dist
 *.tgz
 
