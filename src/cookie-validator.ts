@@ -2,6 +2,9 @@ import type { CookieRaw } from './types';
 import type { ValidationError } from './types';
 
 export class CookieValidator {
+	// Кэшированные regex для производительности
+	private static readonly DOMAIN_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+	private static readonly SAMESITE_VALUES = new Set(['Strict', 'Lax', 'None']);
 	static validate(cookie: Partial<CookieRaw>, lineNumber: number, rawData: string): ValidationError[] {
 		const errors: ValidationError[] = [];
 
@@ -99,11 +102,10 @@ export class CookieValidator {
 		if (domain === 'bun' || domain.startsWith('bun:')) return true;
 
 		// Домен может начинаться с точки для поддоменов
-		const cleanDomain = domain.startsWith('.') ? domain.slice(1) : domain;
+		const cleanDomain = domain.charCodeAt(0) === 46 ? domain.slice(1) : domain; // 46 = '.'
 
-		// Базовая проверка домена
-		const domainRegex = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-		return domainRegex.test(cleanDomain) && cleanDomain.includes('.');
+		// Используем кэшированный regex
+		return this.DOMAIN_REGEX.test(cleanDomain) && cleanDomain.includes('.');
 	}
 
 	private static isValidPath(path: string): boolean {
@@ -121,6 +123,7 @@ export class CookieValidator {
 	}
 
 	private static isValidSameSite(sameSite: string): boolean {
-		return ['Strict', 'Lax', 'None'].includes(sameSite);
+		// Используем кэшированный Set вместо создания массива каждый раз
+		return this.SAMESITE_VALUES.has(sameSite);
 	}
 }
