@@ -1,315 +1,246 @@
-// tests/benchmark/benchmark.ts
+// bench/index.ts - Компактный детальный бенчмарк
 
 import { CookieParser } from '../src/parser';
 import { CookieFormatDetector } from '../src/format-detector';
 import { FileExtractor } from '../src/file-extractor';
+import { SetCookieParser } from '../src/parsers/setcookie-parser';
 import { CookieFactory } from './cookie-factory';
-import { BenchmarkRunner } from './benchmark-runner';
-import * as fs from 'fs';
-import * as path from 'path';
 
-// Генерация тестовых данных
-const generateTestFiles = () => {
-	const dataDir = path.join(__dirname, 'data');
-	if (!fs.existsSync(dataDir)) {
-		fs.mkdirSync(dataDir, { recursive: true });
-	}
-
-	// 1. Маленький файл (100 cookies)
-	const smallFile = CookieFactory.generateMixedFile({
-		totalLines: 100,
-		includeComments: true,
-		includeEmptyLines: true,
-	});
-	fs.writeFileSync(path.join(dataDir, 'small.txt'), smallFile);
-
-	// 2. Средний файл (10,000 cookies)
-	const mediumFile = CookieFactory.generateMixedFile({
-		totalLines: 10000,
-		distribution: {
-			setCookie: 0.6,
-			netscape: 0.3,
-			json: 0.1,
-		},
-	});
-	fs.writeFileSync(path.join(dataDir, 'medium.txt'), mediumFile);
-
-	// 3. Большой файл (100,000 cookies)
-	const largeFile = CookieFactory.generateMixedFile({
-		totalLines: 100000,
-		distribution: {
-			setCookie: 0.7,
-			netscape: 0.2,
-			json: 0.1,
-		},
-	});
-	fs.writeFileSync(path.join(dataDir, 'large.txt'), largeFile);
-
-	// 4. JSON-heavy файл
-	const jsonHeavy = Array(1000)
-		.fill(null)
-		.map(() =>
-			CookieFactory.generateJSON({
-				asArray: true,
-				count: 10,
-				includeOptionalFields: true,
-			}),
-		)
-		.join('\n');
-	fs.writeFileSync(path.join(dataDir, 'json-heavy.txt'), jsonHeavy);
-
-	// 5. Стресс-тест файл
-	const stressData = CookieFactory.generateStressTestData();
-	const stressFile = [
-		stressData.veryLongValue,
-		stressData.deeplyNestedJSON,
-		stressData.hugeJSONArray,
-		stressData.malformedData,
-		stressData.unicodeHeavy,
-	].join('\n');
-	fs.writeFileSync(path.join(dataDir, 'stress.txt'), stressFile);
-
-	return {
-		small: smallFile,
-		medium: mediumFile,
-		large: largeFile,
-		jsonHeavy,
-		stress: stressFile,
-	};
+const TEST_CASES = {
+  simpleSetCookie: 'session=abc123; Domain=example.com; Path=/; Secure',
+  simpleNetscape: 'example.com\tTRUE\t/\tFALSE\t1234567890\tsession\tabc123',
+  simpleJson: '{"name":"test","value":"123","domain":"example.com"}',
+  complexSetCookie: 'auth=eyJhbGciOiJIUzI1NiIs; Domain=.example.com; Path=/api; Expires=Wed, 21 Oct 2025 07:28:00 GMT; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict; Partitioned',
+  largeValue: `data=${'x'.repeat(4000)}; Domain=example.com`,
 };
 
-// Основная функция бенчмарка
-async function runBenchmarks() {
-	console.log('🚀 Cookie Parser Benchmark Suite');
-	console.log('================================\n');
-
-	// Инициализация WASM
-	console.log('Initializing WASM module...');
-	await CookieFormatDetector.wasm();
-	console.log('WASM initialized ✓\n');
-
-	// Генерация тестовых данных
-	console.log('Generating test data...');
-	const testData = generateTestFiles();
-	console.log('Test files generated ✓\n');
-
-	const runner = new BenchmarkRunner();
-
-	// === 1. Бенчмарк форматов детектора ===
-	console.log('Running Format Detector benchmarks...');
-
-	await runner.runSuite([
-		{
-			fn: () => {
-				CookieFormatDetector.detect('sessionid=abc123; Domain=example.com; Path=/; Secure');
-			},
-			options: {
-				name: 'Detector: SetCookie',
-				iterations: 100000,
-			},
-		},
-		{
-			fn: () => {
-				CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t1234567890\tsessionid\tabc123');
-			},
-			options: {
-				name: 'Detector: Netscape',
-				iterations: 100000,
-			},
-		},
-		{
-			fn: () => {
-				CookieFormatDetector.detect('{"name":"test","value":"123","domain":"example.com"}');
-			},
-			options: {
-				name: 'Detector: JSON',
-				iterations: 100000,
-			},
-		},
-		{
-			fn: () => {
-				const jwt = CookieFactory.generateJWT();
-				CookieFormatDetector.detect(`auth=${jwt}; Domain=example.com`);
-			},
-			options: {
-				name: 'Detector: JWT value',
-				iterations: 50000,
-			},
-		},
-	]);
-
-	// === 2. Бенчмарк FileExtractor ===
-	console.log('Running FileExtractor benchmarks...');
-
-	await runner.runSuite([
-		{
-			fn: () => {
-				FileExtractor.extractCookieLines(testData.small);
-			},
-			options: {
-				name: 'FileExtractor: Small (100)',
-				iterations: 1000,
-				measureMemory: true,
-			},
-		},
-		{
-			fn: () => {
-				FileExtractor.extractCookieLines(testData.medium);
-			},
-			options: {
-				name: 'FileExtractor: Medium (10k)',
-				iterations: 100,
-				measureMemory: true,
-			},
-		},
-		{
-			fn: () => {
-				FileExtractor.extractCookieLines(testData.large);
-			},
-			options: {
-				name: 'FileExtractor: Large (100k)',
-				iterations: 10,
-				measureMemory: true,
-			},
-		},
-	]);
-
-	// === 3. Бенчмарк полного парсинга ===
-	console.log('Running full parsing benchmarks...');
-
-	await runner.runSuite([
-		{
-			fn: () => {
-				CookieParser.parse(testData.small);
-			},
-			options: {
-				name: 'Parser: Small file',
-				iterations: 100,
-				measureMemory: true,
-			},
-		},
-		{
-			fn: () => {
-				CookieParser.parse(testData.medium);
-			},
-			options: {
-				name: 'Parser: Medium file',
-				iterations: 10,
-				measureMemory: true,
-			},
-		},
-		{
-			fn: () => {
-				CookieParser.parse(testData.large, { chunk: 50000 });
-			},
-			options: {
-				name: 'Parser: Large file (chunked)',
-				iterations: 5,
-				measureMemory: true,
-			},
-		},
-	]);
-
-	// === 4. Стресс-тесты ===
-	console.log('Running stress tests...');
-
-	await runner.runSuite([
-		{
-			fn: () => {
-				// Очень длинное значение cookie
-				const longCookie = CookieFactory.generateSetCookie({ valueType: 'long' });
-				CookieParser.parse(longCookie);
-			},
-			options: {
-				name: 'Stress: Long value (4KB)',
-				iterations: 1000,
-			},
-		},
-		{
-			fn: () => {
-				// Глубоко вложенный JSON
-				const deepJSON = CookieFactory.generateStressTestData().deeplyNestedJSON;
-				CookieParser.parse(deepJSON);
-			},
-			options: {
-				name: 'Stress: Deep JSON',
-				iterations: 1000,
-			},
-		},
-		{
-			fn: () => {
-				// Unicode-heavy content
-				const unicode = CookieFactory.generateStressTestData().unicodeHeavy;
-				CookieParser.parse(unicode);
-			},
-			options: {
-				name: 'Stress: Unicode content',
-				iterations: 1000,
-			},
-		},
-	]);
-
-	// === 5. Сравнение с/без WASM ===
-	console.log('Comparing WASM vs non-WASM performance...');
-
-	// Временно отключаем WASM
-	(CookieFormatDetector as any).wasmAvailable = false;
-
-	await runner.run(
-		() => {
-			for (let i = 0; i < 100; i++) {
-				CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t0\tname\tvalue');
-			}
-		},
-		{
-			name: 'Detector: Without WASM',
-			iterations: 1000,
-		},
-	);
-
-	// Включаем обратно
-	(CookieFormatDetector as any).wasmAvailable = true;
-
-	await runner.run(
-		() => {
-			for (let i = 0; i < 100; i++) {
-				CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t0\tname\tvalue');
-			}
-		},
-		{
-			name: 'Detector: With WASM',
-			iterations: 1000,
-		},
-	);
-
-	// === Вывод результатов ===
-	console.log('\n📊 RESULTS:');
-	runner.printResults();
-
-	// Сравнение производительности
-	runner.printComparisons('Parser: Small file');
-
-	// Статистика по большому файлу
-	console.log('\n📈 Large file processing stats:');
-	const largeResult = CookieParser.parse(testData.large, { chunk: 50000 });
-	console.log(`Total cookies found: ${largeResult.stats.total}`);
-	console.log(`Valid cookies: ${largeResult.stats.valid}`);
-	console.log(`Errors: ${largeResult.errors.length}`);
-	console.log(`Distribution:`);
-	console.log(`  - SetCookie: ${largeResult.stats.formats['set-cookie']}`);
-	console.log(`  - Netscape: ${largeResult.stats.formats['netscape']}`);
-	console.log(`  - JSON: ${largeResult.stats.formats['json']}`);
-
-	// Очистка тестовых файлов
-	console.log('\nCleaning up test files...');
-	const dataDir = path.join(__dirname, 'data');
-	fs.rmSync(dataDir, { recursive: true, force: true });
-	console.log('Done! ✓');
+interface BenchResult {
+  name: string;
+  iterations: number;
+  totalMs: number;
+  avgUs: number;
+  opsPerSec: number;
+  throughput?: string;
 }
 
-// Запуск бенчмарков
-if (require.main === module) {
-	runBenchmarks().catch(console.error);
+function formatNum(n: number): string {
+  if (n >= 1000000) return (n / 1000000).toFixed(2) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+  return n.toFixed(2);
 }
 
-export { runBenchmarks };
+function bench(name: string, fn: () => void, iterations: number): BenchResult {
+  for (let i = 0; i < Math.min(100, iterations / 10); i++) fn();
+  const start = performance.now();
+  for (let i = 0; i < iterations; i++) fn();
+  const totalMs = performance.now() - start;
+  return {
+    name,
+    iterations,
+    totalMs,
+    avgUs: (totalMs / iterations) * 1000,
+    opsPerSec: iterations / (totalMs / 1000),
+  };
+}
+
+async function run() {
+  console.log('🚀 cookie.ts benchmark\n');
+  await CookieFormatDetector.wasm();
+  
+  const results: BenchResult[] = [];
+  const fileResults: BenchResult[] = [];
+  
+  // SINGLE OPERATIONS
+  console.log('━'.repeat(70));
+  console.log('SINGLE OPERATIONS (100K iterations each)');
+  console.log('━'.repeat(70));
+  
+  results.push(bench('Set-Cookie (simple)', () => CookieParser.parse(TEST_CASES.simpleSetCookie), 100000));
+  results.push(bench('Netscape (simple)', () => CookieParser.parse(TEST_CASES.simpleNetscape), 100000));
+  results.push(bench('JSON (simple)', () => CookieParser.parse(TEST_CASES.simpleJson), 100000));
+  results.push(bench('Set-Cookie (complex)', () => CookieParser.parse(TEST_CASES.complexSetCookie), 100000));
+  
+  console.log(`\nOperation              Ops/sec    Avg(μs)    Total(ms)  vs baseline`);
+  console.log('─'.repeat(70));
+  const baseline = results[0].opsPerSec;
+  results.forEach((r, i) => {
+    const diff = i === 0 ? 'baseline' : `${((r.opsPerSec / baseline - 1) * 100).toFixed(1)}%`;
+    console.log(`${r.name.padEnd(22)} ${formatNum(r.opsPerSec).padStart(8)}  ${r.avgUs.toFixed(2).padStart(8)}μs  ${r.totalMs.toFixed(1).padStart(8)}ms  ${diff.padStart(10)}`);
+  });
+  
+  // FILE PARSING
+  console.log('\n' + '━'.repeat(70));
+  console.log('FILE PARSING');
+  console.log('━'.repeat(70));
+  
+  const smallFile = CookieFactory.generateMixedFile({ totalLines: 100 });
+  const mediumFile = CookieFactory.generateMixedFile({ totalLines: 1000 });
+  const largeFile = CookieFactory.generateMixedFile({ totalLines: 10000 });
+  const xlFile = CookieFactory.generateMixedFile({ totalLines: 100000 });
+  
+  // Small: 1000 iterations
+  const smallStart = performance.now();
+  let cookiesParsed = 0;
+  for (let i = 0; i < 1000; i++) {
+    const res = CookieParser.parse(smallFile);
+    cookiesParsed += res.cookies.length;
+  }
+  const smallMs = performance.now() - smallStart;
+  fileResults.push({
+    name: 'Small (100 lines)',
+    iterations: 1000,
+    totalMs: smallMs,
+    avgUs: smallMs,
+    opsPerSec: 1000 / (smallMs / 1000),
+    throughput: `${formatNum(cookiesParsed / (smallMs / 1000))} cookies/s`,
+  });
+  
+  // Medium: 100 iterations
+  const medStart = performance.now();
+  cookiesParsed = 0;
+  for (let i = 0; i < 100; i++) {
+    const res = CookieParser.parse(mediumFile);
+    cookiesParsed += res.cookies.length;
+  }
+  const medMs = performance.now() - medStart;
+  fileResults.push({
+    name: 'Medium (1K lines)',
+    iterations: 100,
+    totalMs: medMs,
+    avgUs: medMs / 100,
+    opsPerSec: 100 / (medMs / 1000),
+    throughput: `${formatNum(cookiesParsed / (medMs / 1000))} cookies/s`,
+  });
+  
+  // Large: 10 iterations
+  const largeStart = performance.now();
+  cookiesParsed = 0;
+  for (let i = 0; i < 10; i++) {
+    const res = CookieParser.parse(largeFile, { chunk: 50000 });
+    cookiesParsed += res.cookies.length;
+  }
+  const largeMs = performance.now() - largeStart;
+  fileResults.push({
+    name: 'Large (10K lines, chunked)',
+    iterations: 10,
+    totalMs: largeMs,
+    avgUs: largeMs / 10,
+    opsPerSec: 10 / (largeMs / 1000),
+    throughput: `${formatNum(cookiesParsed / (largeMs / 1000))} cookies/s`,
+  });
+  
+  // XL: 1 iteration
+  const xlStart = performance.now();
+  const xlRes = CookieParser.parse(xlFile, { chunk: 50000 });
+  const xlMs = performance.now() - xlStart;
+  fileResults.push({
+    name: 'XL (100K lines, chunked)',
+    iterations: 1,
+    totalMs: xlMs,
+    avgUs: xlMs,
+    opsPerSec: 1 / (xlMs / 1000),
+    throughput: `${formatNum(xlRes.cookies.length / (xlMs / 1000))} cookies/s`,
+  });
+  
+  console.log(`\nFile size              Time(ms)  Ops/sec   Throughput         Cookies`);
+  console.log('─'.repeat(70));
+  fileResults.forEach(r => {
+    const cookieCount = r.name.includes('100K') ? xlRes.cookies.length : 
+                       r.name.includes('10K') ? cookiesParsed / 10 :
+                       r.name.includes('1K') ? cookiesParsed / 100 : 
+                       cookiesParsed / 1000;
+    console.log(`${r.name.padEnd(24)} ${r.totalMs.toFixed(1).padStart(8)}  ${formatNum(r.opsPerSec).padStart(8)}  ${(r.throughput || '-').padStart(17)}  ${Math.round(cookieCount).toString().padStart(7)}`);
+  });
+  
+  // STRESS TESTS
+  console.log('\n' + '━'.repeat(70));
+  console.log('STRESS TESTS');
+  console.log('━'.repeat(70));
+  
+  const stressResults: BenchResult[] = [];
+  stressResults.push(bench('Large value (4KB)', () => CookieParser.parse(TEST_CASES.largeValue), 50000));
+  
+  const jsonArray = JSON.stringify([...Array(10)].map((_, i) => ({ name: `c${i}`, value: `v${i}`, domain: 'example.com' })));
+  stressResults.push(bench('JSON array (10 items)', () => CookieParser.parse(jsonArray), 50000));
+  
+  const jsonArray100 = JSON.stringify([...Array(100)].map((_, i) => ({ name: `c${i}`, value: `v${i}`, domain: 'example.com' })));
+  stressResults.push(bench('JSON array (100 items)', () => CookieParser.parse(jsonArray100), 10000));
+  
+  const mixed50 = CookieFactory.generateMixedFile({ totalLines: 50 });
+  stressResults.push(bench('Mixed format (50 lines)', () => CookieParser.parse(mixed50), 5000));
+  
+  const mixed100 = CookieFactory.generateMixedFile({ totalLines: 100 });
+  stressResults.push(bench('Mixed format (100 lines)', () => CookieParser.parse(mixed100), 2000));
+  
+  stressResults.push(bench('Detector: Set-Cookie', () => CookieFormatDetector.detect(TEST_CASES.simpleSetCookie), 100000));
+  stressResults.push(bench('Detector: Netscape', () => CookieFormatDetector.detect(TEST_CASES.simpleNetscape), 100000));
+  stressResults.push(bench('Detector: JSON', () => CookieFormatDetector.detect(TEST_CASES.simpleJson), 100000));
+  
+  console.log(`\nTest                   Ops/sec    Avg(μs)    Total(ms)  Slowdown`);
+  console.log('─'.repeat(70));
+  stressResults.forEach(r => {
+    const slowdown = ((baseline / r.opsPerSec)).toFixed(1) + 'x';
+    console.log(`${r.name.padEnd(22)} ${formatNum(r.opsPerSec).padStart(8)}  ${r.avgUs.toFixed(2).padStart(8)}μs  ${r.totalMs.toFixed(1).padStart(8)}ms  ${slowdown.padStart(7)}`);
+  });
+  
+  // COMPONENT BENCHMARK
+  console.log('\n' + '━'.repeat(70));
+  console.log('COMPONENT TIMING (breakdown)');
+  console.log('━'.repeat(70));
+  
+  const sampleCookie = 'session=abc123; Domain=example.com; Path=/; Secure; HttpOnly; SameSite=Strict';
+  const iterations = 100000;
+  
+  // Extract timing
+  const extractStart = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    FileExtractor.extractCookieLines(sampleCookie);
+  }
+  const extractMs = performance.now() - extractStart;
+  
+  // Detect timing  
+  const detectStart = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    CookieFormatDetector.detect(sampleCookie);
+  }
+  const detectMs = performance.now() - detectStart;
+  
+  // Parse timing
+  const parseStart = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    SetCookieParser.parse(sampleCookie);
+  }
+  const parseMs = performance.now() - parseStart;
+  
+  // Full timing
+  const fullStart = performance.now();
+  for (let i = 0; i < iterations; i++) {
+    CookieParser.parse(sampleCookie);
+  }
+  const fullMs = performance.now() - fullStart;
+  
+  console.log(`\nStage                  Time(ms)   % of total   Ops/sec`);
+  console.log('─'.repeat(70));
+  console.log(`${'FileExtractor'.padEnd(22)} ${extractMs.toFixed(1).padStart(8)}  ${((extractMs/fullMs)*100).toFixed(1).padStart(10)}%  ${formatNum(iterations/(extractMs/1000)).padStart(8)}`);
+  console.log(`${'FormatDetector'.padEnd(22)} ${detectMs.toFixed(1).padStart(8)}  ${((detectMs/fullMs)*100).toFixed(1).padStart(10)}%  ${formatNum(iterations/(detectMs/1000)).padStart(8)}`);
+  console.log(`${'SetCookieParser'.padEnd(22)} ${parseMs.toFixed(1).padStart(8)}  ${((parseMs/fullMs)*100).toFixed(1).padStart(10)}%  ${formatNum(iterations/(parseMs/1000)).padStart(8)}`);
+  console.log('─'.repeat(70));
+  console.log(`${'FULL PARSE'.padEnd(22)} ${fullMs.toFixed(1).padStart(8)}  ${'100.0'.padStart(10)}%  ${formatNum(iterations/(fullMs/1000)).padStart(8)}`);
+  console.log(`Overhead: ${((fullMs - extractMs - detectMs - parseMs)/fullMs*100).toFixed(1)}%`);
+  
+  // SUMMARY
+  console.log('\n' + '━'.repeat(70));
+  console.log('SUMMARY');
+  console.log('━'.repeat(70));
+  
+  const allResults = [...results, ...stressResults.filter(r => !r.name.includes('lines'))];
+  const avgOps = allResults.reduce((s, r) => s + r.opsPerSec, 0) / allResults.length;
+  const minOps = Math.min(...allResults.map(r => r.opsPerSec));
+  const maxOps = Math.max(...allResults.map(r => r.opsPerSec));
+  
+  console.log(`Avg: ${formatNum(avgOps)}/s | Min: ${formatNum(minOps)}/s | Max: ${formatNum(maxOps)}/s | Range: ${(maxOps/minOps).toFixed(1)}x`);
+  console.log('');
+}
+
+run().catch(console.error);
+export { run };
