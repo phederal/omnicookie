@@ -51,16 +51,42 @@ export class CookieParser {
 			try {
 				const parsedCookies = this.parseByFormat(detection.format, detection.lines[0]!);
 				if (parsedCookies) {
-					const cookieArray = Array.isArray(parsedCookies) ? parsedCookies : [parsedCookies];
-
-					for (const parsedCookie of cookieArray) {
-						const validationErrors = CookieValidator.validate(parsedCookie, lineNumber, detection.lines[0]!);
+					// Убираем лишнюю аллокацию массива - обрабатываем напрямую
+					if (Array.isArray(parsedCookies)) {
+						// Обрабатываем массив без промежуточного копирования
+						for (let i = 0; i < parsedCookies.length; i++) {
+							const parsedCookie = parsedCookies[i];
+							// Пропускаем undefined значения из массива
+							if (!parsedCookie) continue;
+							const validationErrors = CookieValidator.validate(parsedCookie, lineNumber, detection.lines[0]!);
+							if (validationErrors.length === 0) {
+								result.cookies.push(parsedCookie as CookieRaw);
+								result.stats.valid++;
+								result.stats.formats[detection.format as CookieFormat]++;
+							} else {
+								// Добавляем ошибки без создания промежуточного массива
+								for (let j = 0; j < validationErrors.length; j++) {
+									const err = validationErrors[j];
+									if (err && err.error) {
+										result.errors.push(err.error);
+									}
+								}
+							}
+						}
+					} else {
+						// Одиночный объект - обрабатываем без создания массива
+						const validationErrors = CookieValidator.validate(parsedCookies, lineNumber, detection.lines[0]!);
 						if (validationErrors.length === 0) {
-							result.cookies.push(parsedCookie as CookieRaw);
+							result.cookies.push(parsedCookies as CookieRaw);
 							result.stats.valid++;
 							result.stats.formats[detection.format as CookieFormat]++;
 						} else {
-							result.errors.push(...validationErrors.map((err) => err.error));
+							for (let j = 0; j < validationErrors.length; j++) {
+								const err = validationErrors[j];
+								if (err && err.error) {
+									result.errors.push(err.error);
+								}
+							}
 						}
 					}
 				}
