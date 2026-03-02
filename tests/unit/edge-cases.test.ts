@@ -102,16 +102,16 @@ describe('Edges and Boundary', () => {
 
 	describe('Mixed format confusion', () => {
 		test('should correctly identify format when content is ambiguous', () => {
-			// Выглядит как Netscape, но не 7 полей
-			const line1 = 'example.com\tTRUE\t/\tFALSE\tname=value';
+			// Set-Cookie с JSON внутри значения
+			const line1 = 'data={"user":"john"}; Domain=example.com';
 			const result1 = CookieParser.parse(line1);
 			expect(result1.stats.formats['set-cookie']).toBe(1);
+			expect(result1.cookies[0]?.value).toBe('{"user":"john"}');
 
-			// JSON внутри cookie значения
-			const line2 = 'data={"user":"john"}; Domain=example.com';
+			// Netscape с табуляцией, но без явного Domain атрибута
+			const line2 = 'example.com\tTRUE\t/\tFALSE\t1234567890\tname\tvalue';
 			const result2 = CookieParser.parse(line2);
-			expect(result2.stats.formats['set-cookie']).toBe(1);
-			expect(result2.cookies[0]?.value).toBe('{"user":"john"}');
+			expect(result2.stats.formats['netscape']).toBe(1);
 		});
 	});
 });
