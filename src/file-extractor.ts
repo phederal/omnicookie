@@ -232,6 +232,7 @@ export class FileExtractor {
 
 	/**
 	 * Быстрая обработка обычной строки
+	 * Оптимизировано: используем indexOf вместо charCodeAt циклов
 	 */
 	private static processNormalLine(
 		content: string,
@@ -241,41 +242,44 @@ export class FileExtractor {
 		lineNumber: number,
 		includeLineNumbers: boolean,
 	): void {
-		// Быстрый подсчет полей и поиск =
-		let hasEquals = false;
-		let fieldCount = 1;
-		let wasSpace = false;
-
-		for (let i = start; i < end; i++) {
-			const char = content.charCodeAt(i);
-			if (char === 61) hasEquals = true; // =
-
-			if (char === 9 || char === 32) {
-				// tab или space
-				wasSpace = true;
-			} else if (wasSpace) {
-				fieldCount++;
-				wasSpace = false;
-			}
-		}
-
+		const line = content.substring(start, end);
+		
+		// Используем indexOf вместо цикла charCodeAt для поиска '='
+		const hasEquals = line.indexOf('=') !== -1;
+		
 		// Определяем формат
 		let format: CookieFormat | null = null;
 
-		if (fieldCount === 7 && !hasEquals) {
-			// Вероятно Netscape - проверяем наличие TRUE/FALSE
-			const line = content.substring(start, end);
-			if (line.includes('TRUE') || line.includes('FALSE')) {
+		if (!hasEquals) {
+			// Проверяем Netscape формат (7 полей с TAB/space)
+			// Быстрый подсчет: ищем табы и пробелы
+			const tabCount = this.countChar(line, '\t');
+			const spaceCount = this.countChar(line, ' ');
+			const fieldCount = tabCount + spaceCount + 1;
+			
+			if (fieldCount === 7 && (line.includes('TRUE') || line.includes('FALSE'))) {
 				format = CookieFormat.NETSCAPE;
 			}
-		} else if (hasEquals) {
+		} else {
 			format = CookieFormat.SET_COOKIE;
 		}
 
 		if (format) {
-			const line = content.substring(start, end);
 			this.addResult(results, format, line, lineNumber, includeLineNumbers);
 		}
+	}
+
+	/**
+	 * Быстрый подсчет символов в строке
+	 */
+	private static countChar(str: string, char: string): number {
+		let count = 0;
+		let pos = str.indexOf(char);
+		while (pos !== -1) {
+			count++;
+			pos = str.indexOf(char, pos + 1);
+		}
+		return count;
 	}
 
 	/**
