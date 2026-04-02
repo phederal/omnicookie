@@ -12,9 +12,8 @@ export { FileExtractor } from './file-extractor';
 export { NetscapeParser } from './parsers/netscape-parser';
 export { SetCookieParser } from './parsers/setcookie-parser';
 export { JsonParser } from './parsers/json-parser';
-export { HeaderParser } from './parsers/header-parser';
+export { StringParser } from './parsers/string-parser';
 export { CookieValidator } from './cookie-validator';
 export { CookieFormatDetector } from './format-detector';
 export { CookieJar } from './cookiejar';
 export { Cookie } from './cookie';
-
