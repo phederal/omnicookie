@@ -14,9 +14,14 @@ export class CookieFormatDetector {
 			return { format: CookieFormat.JSON, lines: [line] };
 		}
 
-		// Быстрая проверка SetCookie
+		// Быстрая проверка: есть = и ; - это Set-Cookie или CookieString
 		if (trimmed.includes('=') && trimmed.includes(';')) {
-			return { format: CookieFormat.SET_COOKIE, lines: [line] };
+			// Проверяем атрибуты чтобы отличить Set-Cookie от CookieString
+			if (this.hasSetCookieAttributes(trimmed)) {
+				return { format: CookieFormat.SET_COOKIE, lines: [line] };
+			} else {
+				return { format: CookieFormat.COOKIE_STRING, lines: [line] };
+			}
 		}
 
 		return this.detectFallback(trimmed);
@@ -45,10 +50,36 @@ export class CookieFormatDetector {
 			};
 		}
 
-		// 3. Проверяем SetCookie (содержит = и не подходит под другие форматы)
+		// 3. Проверяем SetCookie vs CookieString
 		if (this.looksLikeSetCookie(line)) {
+			// Если нет ; (только одна пара name=value) - это Set-Cookie
+			if (!line.includes(';')) {
+				return {
+					format: CookieFormat.SET_COOKIE,
+					lines: [line],
+				};
+			}
+			
+			// Если есть атрибуты Set-Cookie (Domain, Path, Expires и т.д.), то это Set-Cookie
+			if (this.hasSetCookieAttributes(line)) {
+				return {
+					format: CookieFormat.SET_COOKIE,
+					lines: [line],
+				};
+			}
+			
+			// Если нет атрибутов, но строка содержит табы (и не Netscape), 
+			// считаем её Set-Cookie по умолчанию
+			if (line.includes('\t')) {
+				return {
+					format: CookieFormat.SET_COOKIE,
+					lines: [line],
+				};
+			}
+			
+			// Иначе это CookieString (просто name=value; name2=value2)
 			return {
-				format: CookieFormat.SET_COOKIE,
+				format: CookieFormat.COOKIE_STRING,
 				lines: [line],
 			};
 		}
@@ -112,6 +143,29 @@ export class CookieFormatDetector {
 	private static looksLikeSetCookie(line: string): boolean {
 		// Должен содержать хотя бы один знак =
 		return line.includes('=');
+	}
+
+	/**
+	 * Проверяет есть ли атрибуты Set-Cookie (Domain, Path, Expires и т.д.)
+	 */
+	private static hasSetCookieAttributes(line: string): boolean {
+		const lowerLine = line.toLowerCase();
+		
+		// Разбиваем на части по ; и проверяем каждую часть
+		const parts = lowerLine.split(';');
+		for (let i = 1; i < parts.length; i++) {
+			const part = parts[i]!.trim();
+			// Проверяем атрибуты со значением
+			if (part.startsWith('domain=')) return true;
+			if (part.startsWith('path=')) return true;
+			if (part.startsWith('expires=')) return true;
+			if (part.startsWith('max-age=')) return true;
+			if (part.startsWith('samesite=')) return true;
+			// Проверяем флаги
+			if (part === 'secure' || part === 'httponly') return true;
+		}
+		
+		return false;
 	}
 
 	/**

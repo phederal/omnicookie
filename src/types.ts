@@ -1,7 +1,7 @@
 export type CookieSameSite = 'Strict' | 'Lax' | 'None';
 
 export interface CookieInit {
-	name: string;
+	name?: string;
 	value?: string;
 	domain?: string; // Defaults to '/'. To allow the browser to set the path, use an empty string.
 	path?: string;
@@ -40,6 +40,7 @@ export enum CookieFormat {
 	SET_COOKIE = 'set-cookie',
 	NETSCAPE = 'netscape',
 	JSON = 'json',
+	COOKIE_STRING = 'cookie-string',
 }
 
 export interface ValidationError {

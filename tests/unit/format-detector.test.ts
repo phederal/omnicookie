@@ -1,6 +1,6 @@
-import { describe, test, expect, beforeAll } from 'bun:test';
+import { describe, test, expect } from 'bun:test';
 import { CookieFormatDetector } from '../../src/format-detector';
-import { CookieFormat } from '../../src/types';
+import { CookieFormat, type CookieRaw } from '../../src/types';
 import { SetCookieParser } from '../../src';
 
 describe('Format Detector', () => {
@@ -18,14 +18,12 @@ describe('Format Detector', () => {
 		});
 
 		test('should detect any valid JSON object', () => {
-			// CookieFormatDetector определяет формат, а валидацию полей делает JsonParser
 			const result = CookieFormatDetector.detect('{"random":"data","without":"cookie fields"}');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
 
 		test('should detect JSON object without some cookie fields', () => {
-			// Детектор определяет формат JSON, даже если нет всех полей cookie
 			const result1 = CookieFormatDetector.detect('{"value":"123","domain":"example.com"}');
 			expect(result1).not.toBeNull();
 			expect(result1?.format).toBe(CookieFormat.JSON);
@@ -41,19 +39,19 @@ describe('Format Detector', () => {
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
 
-		test('should detect invalid JSON as JSON format', () => {
+		test('should detect string starting with { even if JSON is invalid', () => {
 			const result = CookieFormatDetector.detect('{"name":"test"value":"123"}');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
 
-		test('should reject empty JSON object', () => {
+		test('should detect empty JSON object as JSON format', () => {
 			const result = CookieFormatDetector.detect('{}');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.JSON);
 		});
 
-		test('should reject empty JSON array', () => {
+		test('should detect empty JSON array as JSON format', () => {
 			const result = CookieFormatDetector.detect('[]');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.JSON);
@@ -69,16 +67,16 @@ describe('Format Detector', () => {
 			}
 		});
 
-		test('should detect line with multiple cookies as SetCookie format', () => {
-			// Детектор определяет формат, валидация происходит позже
+		test('should detect string starting with [ even if content is not valid JSON', () => {
+			const result = CookieFormatDetector.detect('[not, valid, json]');
+			expect(result).not.toBeNull();
+			expect(result?.format).toBe(CookieFormat.JSON);
+		});
+
+		test('should detect line with multiple cookies as CookieString format', () => {
 			const result = CookieFormatDetector.detect('cookie1=value1; cookie2=value2');
 			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
-
-			// Парсер теперь возвращает массив для нескольких cookies через запятую
-			const parsed = SetCookieParser.parse('cookie1=value1; cookie2=value2');
-			const cookies = Array.isArray(parsed) ? parsed : [parsed];
-			expect(cookies[0]?.name).toBe('cookie1');
+			expect(result?.format).toBe(CookieFormat.COOKIE_STRING);
 		});
 	});
 
@@ -118,7 +116,6 @@ describe('Format Detector', () => {
 		});
 
 		test('should detect Netscape even with invalid boolean values', () => {
-			// Детектор определяет формат, валидация происходит в парсере
 			const result = CookieFormatDetector.detect('example.com\tINVALID\t/\tFALSE\t1234567890\tsessionid\tabc123');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.NETSCAPE);
@@ -130,8 +127,7 @@ describe('Format Detector', () => {
 			expect(result?.format).toBe(CookieFormat.NETSCAPE);
 		});
 
-		test('should detect Netscape even with invalid domain', () => {
-			// Детектор проверяет структуру, а не валидность данных
+		test('should reject Netscape with invalid domain', () => {
 			const result = CookieFormatDetector.detect('invalid domain!\tTRUE\t/\tFALSE\t0\tname\tvalue');
 			expect(result).toBeNull();
 		});
@@ -149,8 +145,13 @@ describe('Format Detector', () => {
 		});
 
 		test('should detect Netscape with large timestamp', () => {
-			// Детектор не валидирует значения
 			const result = CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t9999999999999\tname\tvalue');
+			expect(result).not.toBeNull();
+			expect(result?.format).toBe(CookieFormat.NETSCAPE);
+		});
+
+		test('should handle Netscape with dot-prefixed domain', () => {
+			const result = CookieFormatDetector.detect('.example.com\tTRUE\t/\tFALSE\t0\tname\tvalue');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.NETSCAPE);
 		});
@@ -189,7 +190,6 @@ describe('Format Detector', () => {
 		});
 
 		test('should detect SetCookie even starting with attribute name', () => {
-			// Если строка начинается с Domain= это все равно SetCookie формат (хоть и невалидный)
 			const result = CookieFormatDetector.detect('Domain=example.com; Path=/');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
@@ -201,10 +201,10 @@ describe('Format Detector', () => {
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
 		});
 
-		test('should reject multiple cookies in one line', () => {
+		test('should detect multiple cookies in one line as CookieString', () => {
 			const result = CookieFormatDetector.detect('cookie1=value1; cookie2=value2');
 			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
+			expect(result?.format).toBe(CookieFormat.COOKIE_STRING);
 		});
 
 		test('should accept cookies with special characters in value', () => {
@@ -214,7 +214,6 @@ describe('Format Detector', () => {
 		});
 
 		test('should detect SetCookie even with invalid name', () => {
-			// Детектор определяет формат, а не валидность
 			const result = CookieFormatDetector.detect('invalid name!=value');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
@@ -254,20 +253,7 @@ describe('Format Detector', () => {
 	});
 
 	describe('Edge cases', () => {
-		test('should reject strings starting with { but not valid JSON', () => {
-			const result = CookieFormatDetector.detect('{not valid json}');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.JSON);
-		});
-
-		test('should reject strings starting with [ but not valid JSON', () => {
-			const result = CookieFormatDetector.detect('[not, valid, json]');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.JSON);
-		});
-
 		test('should detect SetCookie in ambiguous case', () => {
-			// 5 fields with = означает SetCookie, а не неполный Netscape
 			const result = CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\tname=value');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
@@ -284,19 +270,6 @@ describe('Format Detector', () => {
 			const result = CookieFormatDetector.detect('name=значение🍪; Domain=example.com');
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
-		});
-
-		test('should detect Netscape with any timestamp value', () => {
-			// Детектор не валидирует значения, только формат
-			const result = CookieFormatDetector.detect('example.com\tTRUE\t/\tFALSE\t9999999999999\tname\tvalue');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.NETSCAPE);
-		});
-
-		test('should handle Netscape with dot-prefixed domain', () => {
-			const result = CookieFormatDetector.detect('.example.com\tTRUE\t/\tFALSE\t0\tname\tvalue');
-			expect(result).not.toBeNull();
-			expect(result?.format).toBe(CookieFormat.NETSCAPE);
 		});
 	});
 
@@ -339,7 +312,114 @@ describe('Format Detector', () => {
 			}
 			const duration = performance.now() - start;
 
-			expect(duration).toBeLessThan(100); // 3000 detections in < 100ms
+			expect(duration).toBeLessThan(100);
+		});
+	});
+
+	describe('CookieString', () => {
+		test('should detect CookieString format', () => {
+			const result = CookieFormatDetector.detect('session=abc; user=john');
+			expect(result).not.toBeNull();
+			expect(result?.format).toBe(CookieFormat.COOKIE_STRING);
+		});
+
+		test('should distinguish CookieString from SetCookie', () => {
+			expect(CookieFormatDetector.detect('session=abc; user=john')?.format).toBe(CookieFormat.COOKIE_STRING);
+			expect(CookieFormatDetector.detect('session=abc; Domain=.example.com')?.format).toBe(CookieFormat.SET_COOKIE);
+			expect(CookieFormatDetector.detect('session=abc; Path=/')?.format).toBe(CookieFormat.SET_COOKIE);
+			expect(CookieFormatDetector.detect('session=abc; Secure')?.format).toBe(CookieFormat.SET_COOKIE);
+		});
+
+		test('should handle URL-encoded values', () => {
+			const result = CookieFormatDetector.detect('data=hello%20world; id=123');
+			expect(result?.format).toBe(CookieFormat.COOKIE_STRING);
+		});
+	});
+});
+
+describe('SetCookieParser', () => {
+	describe('parse — single cookie', () => {
+		test('should parse simple cookie', () => {
+			const result = SetCookieParser.parse('session=abc123');
+			expect(result).not.toBeNull();
+			expect(Array.isArray(result)).toBe(false);
+			const cookie = result as Partial<CookieRaw>;
+			expect(cookie.name).toBe('session');
+			expect(cookie.value).toBe('abc123');
+		});
+
+		test('should parse cookie with all attributes', () => {
+			const result = SetCookieParser.parse('id=42; Domain=example.com; Path=/app; Max-Age=3600; Secure; HttpOnly; SameSite=Strict') as Partial<CookieRaw>;
+			expect(result.name).toBe('id');
+			expect(result.value).toBe('42');
+			expect(result.path).toBe('/app');
+			expect(result.maxAge).toBe(3600);
+			expect(result.secure).toBe(true);
+			expect(result.httpOnly).toBe(true);
+			expect(result.sameSite).toBe('Strict');
+		});
+
+		test('should parse Expires as GMT date string', () => {
+			const result = SetCookieParser.parse('a=b; Expires=Wed, 01 Jan 2025 00:00:00 GMT') as Partial<CookieRaw>;
+			expect(result.expires).toBe(Math.floor(Date.parse('Wed, 01 Jan 2025 00:00:00 GMT') / 1000));
+		});
+
+		test('should parse Expires as unix timestamp', () => {
+			const result = SetCookieParser.parse('a=b; Expires=1735689600') as Partial<CookieRaw>;
+			expect(result.expires).toBe(1735689600);
+		});
+
+		test('should return null for cookie without equals sign', () => {
+			expect(SetCookieParser.parse('justname')).toBeNull();
+		});
+
+		test('should return null for cookie with empty name', () => {
+			expect(SetCookieParser.parse('=value')).toBeNull();
+		});
+
+		test('should parse cookie with empty value', () => {
+			const result = SetCookieParser.parse('name=') as Partial<CookieRaw>;
+			expect(result.name).toBe('name');
+			expect(result.value).toBe('');
+		});
+
+		test('should trim whitespace around name and value', () => {
+			const result = SetCookieParser.parse('  name  =  value  ') as Partial<CookieRaw>;
+			expect(result.name).toBe('name');
+			expect(result.value).toBe('value');
+		});
+	});
+
+	describe('parse — multiple cookies (comma-separated)', () => {
+		test('should parse two cookies separated by comma', () => {
+			const result = SetCookieParser.parse('a=1, b=2');
+			expect(Array.isArray(result)).toBe(true);
+			const cookies = result as Partial<CookieRaw>[];
+			expect(cookies).toHaveLength(2);
+			expect(cookies[0]!.name).toBe('a');
+			expect(cookies[1]!.name).toBe('b');
+		});
+
+		test('should not split on comma inside Expires', () => {
+			const result = SetCookieParser.parse('a=1; Expires=Wed, 01 Jan 2025 00:00:00 GMT');
+			expect(Array.isArray(result)).toBe(false);
+			const cookie = result as Partial<CookieRaw>;
+			expect(cookie.name).toBe('a');
+			expect(cookie.expires).toBeDefined();
+		});
+
+		test('should parse multiple cookies where one has Expires with comma', () => {
+			const result = SetCookieParser.parse('a=1; Expires=Wed, 01 Jan 2025 00:00:00 GMT, b=2');
+			expect(Array.isArray(result)).toBe(true);
+			const cookies = result as Partial<CookieRaw>[];
+			expect(cookies).toHaveLength(2);
+			expect(cookies[0]!.name).toBe('a');
+			expect(cookies[0]!.expires).toBeDefined();
+			expect(cookies[1]!.name).toBe('b');
+		});
+
+		test('should return null if all parts are invalid', () => {
+			expect(SetCookieParser.parse('noeq, alsono')).toBeNull();
 		});
 	});
 });

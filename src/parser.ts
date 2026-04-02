@@ -5,6 +5,7 @@ import { CookieValidator } from './cookie-validator';
 import { NetscapeParser } from './parsers/netscape-parser';
 import { SetCookieParser } from './parsers/setcookie-parser';
 import { JsonParser } from './parsers/json-parser';
+import { StringParser } from './parsers/string-parser';
 
 export class CookieParser {
 	static parse(fileContent: string | object, config?: ParserConfig) {
@@ -34,6 +35,7 @@ export class CookieParser {
 					[CookieFormat.SET_COOKIE]: 0,
 					[CookieFormat.NETSCAPE]: 0,
 					[CookieFormat.JSON]: 0,
+					[CookieFormat.COOKIE_STRING]: 0,
 				},
 			},
 		};
@@ -110,6 +112,7 @@ export class CookieParser {
 					[CookieFormat.SET_COOKIE]: 0,
 					[CookieFormat.NETSCAPE]: 0,
 					[CookieFormat.JSON]: 0,
+					[CookieFormat.COOKIE_STRING]: 0,
 				},
 			},
 		};
@@ -152,6 +155,9 @@ export class CookieParser {
 
 			case CookieFormat.JSON:
 				return JsonParser.parse(line);
+
+			case CookieFormat.COOKIE_STRING:
+				return StringParser.parseToRawArray(line);
 
 			default:
 				return null;
