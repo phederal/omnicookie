@@ -2,7 +2,23 @@ import type { CookieRaw } from '../types';
 import { normalizeDomain } from '../utils';
 
 export class SetCookieParser {
-	static parse(line: string): Partial<CookieRaw> | null {
+	static parse(line: string): Partial<CookieRaw> | Partial<CookieRaw>[] | null {
+		// Быстрый путь: нет запятой — одна cookie
+		if (line.indexOf(',') === -1) return SetCookieParser.parseLine(line);
+
+		const parts = SetCookieParser.splitCookiesString(line);
+		if (parts.length === 0) return null;
+		if (parts.length === 1) return SetCookieParser.parseLine(parts[0]!);
+
+		const result: Partial<CookieRaw>[] = [];
+		for (let i = 0; i < parts.length; i++) {
+			const cookie = SetCookieParser.parseLine(parts[i]!);
+			if (cookie) result.push(cookie);
+		}
+		return result.length > 0 ? result : null;
+	}
+
+	private static parseLine(line: string): Partial<CookieRaw> | null {
 		const len = line.length;
 		if (len < 3) return null;
 
@@ -29,13 +45,11 @@ export class SetCookieParser {
 		while (valueStart < valueEnd && (line.charCodeAt(valueStart) === 32 || line.charCodeAt(valueStart) === 9)) valueStart++;
 		while (valueEnd > valueStart && (line.charCodeAt(valueEnd - 1) === 32 || line.charCodeAt(valueEnd - 1) === 9)) valueEnd--;
 
-		const value = line.substring(valueStart, valueEnd);
-
 		// Базовый cookie объект
 		const cookie: Partial<CookieRaw> = {
 			name,
-			value,
 			// domain: 'localhost', // default domain
+			value: line.substring(valueStart, valueEnd),
 		};
 
 		// Быстрый парсинг атрибутов если есть
@@ -99,5 +113,63 @@ export class SetCookieParser {
 		}
 
 		return cookie;
+	}
+
+	/**
+	 * Разделяет строку с множественными cookies через запятые
+	 *
+	 * Проблема: Set-Cookie заголовки часто приходят как несколько cookies
+	 * в одной строке, разделённых запятыми. Но запятые могут быть и внутри
+	 * значения Expires (например "Wed, 01 Jan 2025 00:00:00 GMT").
+	 *
+	 * Алгоритм: ищем запятую, после которой идёт валидное имя cookie (не ; и не =)
+	 */
+	static splitCookiesString(cookiesString: string): string[] {
+		const len = cookiesString.length;
+		if (len === 0) return [];
+
+		const result: string[] = [];
+		let pos = 0;
+		let start = 0;
+		let lastComma = -1;
+
+		while (pos < len) {
+			const ch = cookiesString.charCodeAt(pos);
+
+			if (ch === 44) {
+				// ','
+				lastComma = pos;
+				pos++;
+
+				while (pos < len && (cookiesString.charCodeAt(pos) === 32 || cookiesString.charCodeAt(pos) === 9)) pos++;
+
+				let foundEquals = false;
+				let scanPos = pos;
+				while (scanPos < len) {
+					const c = cookiesString.charCodeAt(scanPos);
+					if (c === 61) {
+						foundEquals = true;
+						break;
+					}
+					if (c === 59 || c === 44) break;
+					scanPos++;
+				}
+
+				if (foundEquals && pos < len) {
+					let splitEnd = lastComma;
+					while (splitEnd > start && (cookiesString.charCodeAt(splitEnd - 1) === 32 || cookiesString.charCodeAt(splitEnd - 1) === 9)) splitEnd--;
+					result.push(cookiesString.substring(start, splitEnd));
+					start = pos;
+				} else {
+					pos = lastComma + 1;
+				}
+			} else {
+				pos++;
+			}
+		}
+
+		if (start < len) result.push(cookiesString.substring(start));
+
+		return result;
 	}
 }
