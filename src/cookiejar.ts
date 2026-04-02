@@ -51,6 +51,48 @@ export class CookieJar {
 		return false;
 	}
 
+	/**
+	 * Convert all cookies to Cookie header format (name=value; name2=value2)
+	 */
+	toCookieString(): string {
+		return this._cookies.map((c) => c.toCookieString()).join('; ');
+	}
+
+	/**
+	 * Convert all cookies to Netscape format (one per line)
+	 */
+	toNetscape(): string {
+		return this._cookies.map((c) => c.toNetscape()).join('\n');
+	}
+
+	/**
+	 * Get all cookies as Set-Cookie header strings
+	 */
+	toSetCookie(): string[] {
+		return this._cookies.map((c) => c.toSetCookie());
+	}
+
+	/**
+	 * Convert all cookies to array of plain objects
+	 */
+	toJSON(): ReturnType<Cookie['toJSON']>[] {
+		return this._cookies.map((c) => c.toJSON());
+	}
+
+	/**
+	 * Remove all expired cookies
+	 */
+	removeExpired(): void {
+		this._cookies = this._cookies.filter((c) => !c.isExpired());
+	}
+
+	/**
+	 * Clear all cookies
+	 */
+	clear(): void {
+		this._cookies = [];
+	}
+
 	stringify(): string {
 		return JSON.stringify(this._cookies.map((c: Cookie) => c.stringify()));
 	}
