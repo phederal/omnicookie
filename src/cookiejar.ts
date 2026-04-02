@@ -99,10 +99,48 @@ export class CookieJar {
 
 	static parse(stringifiedJar: string): CookieJar {
 		let jar = new CookieJar();
-		JSON.parse(stringifiedJar)
-			.map((cookieString: string) => Cookie.parse(cookieString))
-			.filter((v: Cookie) => v)
-			.forEach((cookie: Cookie) => jar.add(cookie));
+		const parsed = JSON.parse(stringifiedJar);
+		
+		if (Array.isArray(parsed)) {
+			// Массив JSON-объектов или строк
+			parsed
+				.map((item: unknown) => {
+					try {
+						if (typeof item === 'string') {
+							// Проверяем похожа ли строка на JSON (используем charCodeAt для производительности)
+							const code = item.charCodeAt(0);
+							if (code === 0x7b /* { */ || code === 0x5b /* [ */) {
+								// Пытаемся распарсить как JSON
+								try {
+									const obj = JSON.parse(item);
+									return new Cookie(obj);
+								} catch {
+									// Не валидный JSON, пробуем как Set-Cookie строку
+									return new Cookie(item);
+								}
+							} else {
+								// Не похоже на JSON, пробуем как Set-Cookie строку
+								return new Cookie(item);
+							}
+						} else if (typeof item === 'object' && item !== null) {
+							return new Cookie(item);
+						}
+						return null;
+					} catch {
+						return null;
+					}
+				})
+				.filter((v: Cookie | null): v is Cookie => v !== null)
+				.forEach((cookie: Cookie) => jar.add(cookie));
+		} else if (typeof parsed === 'object' && parsed !== null) {
+			// Один JSON-объект
+			try {
+				const cookie = new Cookie(parsed);
+				jar.add(cookie);
+			} catch {
+				// Игнорируем невалидные
+			}
+		}
 
 		return jar;
 	}
