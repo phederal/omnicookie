@@ -1,6 +1,6 @@
 {
-  "name": "cookie.ts",
-  "description": "Cookie parser for all formats. Json, Netspace, SetCookie, String.",
+  "name": "cookiestack",
+  "description": "Cookie stack with parser for all formats. Json, Netspace, SetCookie, String.",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
