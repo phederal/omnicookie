@@ -418,17 +418,11 @@ const runBenchmark = async () => {
 
 	const results: BenchmarkResult[] = [];
 
-	// 1. Тест без WASM
-	console.log('Testing WITHOUT WASM...');
-	results.push(await runDetailedTest('No WASM', expandedTestCases, false));
+	// 1. Общий тест
+	console.log('Testing detector...');
+	results.push(await runDetailedTest('All formats', expandedTestCases));
 
-	// 2. Инициализация и тест с WASM
-	console.log('\nInitializing WASM...');
-	await CookieFormatDetector.wasm();
-	console.log('Testing WITH WASM...');
-	results.push(await runDetailedTest('WASM', expandedTestCases, true));
-
-	// 3. Тесты по категориям
+	// 2. Тесты по категориям
 	console.log('\nRunning category-specific tests...');
 
 	// JSON только
@@ -436,35 +430,35 @@ const runBenchmark = async () => {
 		testCases.filter((t) => t.trim().startsWith('{') || t.trim().startsWith('[')),
 		MULTIPLIER,
 	);
-	results.push(await runDetailedTest('JSON only', jsonOnly, true));
+	results.push(await runDetailedTest('JSON only', jsonOnly));
 
 	// Netscape только
 	const netscapeOnly = multiplyTestCases(
 		testCases.filter((t) => t.includes('\t') && !t.startsWith('{') && !t.includes('=')),
 		MULTIPLIER,
 	);
-	results.push(await runDetailedTest('Netscape only', netscapeOnly, true));
+	results.push(await runDetailedTest('Netscape only', netscapeOnly));
 
 	// SetCookie только
 	const setCookieOnly = multiplyTestCases(
 		testCases.filter((t) => t.includes('=') && !t.includes('\t') && !t.startsWith('{')),
 		MULTIPLIER,
 	);
-	results.push(await runDetailedTest('SetCookie only', setCookieOnly, true));
+	results.push(await runDetailedTest('SetCookie only', setCookieOnly));
 
 	// Длинные строки (>500 символов)
 	const longStrings = multiplyTestCases(
 		testCases.filter((t) => t.length > 500),
 		MULTIPLIER,
 	);
-	results.push(await runDetailedTest('Long strings', longStrings, true));
+	results.push(await runDetailedTest('Long strings', longStrings));
 
 	// Unicode строки
 	const unicodeStrings = multiplyTestCases(
 		testCases.filter((t) => /[^\x00-\x7F]/.test(t)),
 		MULTIPLIER,
 	);
-	results.push(await runDetailedTest('Unicode strings', unicodeStrings, true));
+	results.push(await runDetailedTest('Unicode strings', unicodeStrings));
 
 	// Вывод результатов
 	printDetailedResults(results);
@@ -498,7 +492,7 @@ const analyzeTestData = (testCases: string[]) => {
 	};
 };
 
-const runDetailedTest = async (name: string, testCases: string[], useWasm: boolean): Promise<BenchmarkResult> => {
+const runDetailedTest = async (name: string, testCases: string[]): Promise<BenchmarkResult> => {
 	const iterations = ITERATIONS;
 	const times: number[] = [];
 
@@ -628,20 +622,6 @@ const printDetailedResults = (results: BenchmarkResult[]) => {
 	});
 
 	// console.log('═'.repeat(130));
-
-	// Performance comparison
-	const noWasm = results.find((r) => r.name === 'No WASM');
-	const withWasm = results.find((r) => r.name === 'WASM');
-
-	if (noWasm && withWasm) {
-		console.log('\n🏁 WASM Performance Impact:');
-		const improvement = (((noWasm.avgTime - withWasm.avgTime) / noWasm.avgTime) * 100).toFixed(1);
-		const speedup = (noWasm.avgTime / withWasm.avgTime).toFixed(2);
-
-		console.log(`  Performance improvement: ${improvement}%`);
-		console.log(`  Speed multiplier: ${speedup}x`);
-		console.log(`  Ops/sec increase: ${(withWasm.opsPerSec - noWasm.opsPerSec).toLocaleString()}`);
-	}
 };
 
 const printFormatDistribution = (testCases: string[]) => {

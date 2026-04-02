@@ -1,26 +1,9 @@
 import { CookieFormat } from './types';
 import type { FormatDetectionResult } from './types';
-import { WasmCookieDetector } from './wasm/wasm-detector';
 
 export class CookieFormatDetector {
-	private static wasmInitialized = false;
-	private static wasmAvailable = false;
-	private static initStarted = false;
-
-	/**
-	 * Инициализация WASM модуля (опционально для производительности)
-	 */
-	static async wasm(): Promise<void> {
-		if (!this.wasmInitialized) {
-			await WasmCookieDetector.init();
-			this.wasmInitialized = true;
-			this.wasmAvailable = WasmCookieDetector.isAvailable();
-		}
-	}
-
 	/**
 	 * Определяет формат cookie строки
-	 * Упрощенная версия - только определение формата без валидации
 	 */
 	static detect(line: string): FormatDetectionResult | null {
 		const trimmed = line.trim();
@@ -36,31 +19,11 @@ export class CookieFormatDetector {
 			return { format: CookieFormat.SET_COOKIE, lines: [line] };
 		}
 
-		// Инициализация WASM при первом вызове (фоновая)
-		if (!this.initStarted) {
-			this.initStarted = true;
-			queueMicrotask(async () => {
-				try {
-					await WasmCookieDetector.init();
-					this.wasmInitialized = true;
-					this.wasmAvailable = WasmCookieDetector.isAvailable();
-				} catch (error) {
-					console.warn('WASM background init failed:', error);
-				}
-			});
-		}
-
-		// WASM путь если доступен
-		if (this.wasmAvailable) {
-			const wasmResult = WasmCookieDetector.detect(trimmed);
-			if (wasmResult) return wasmResult;
-		}
-
 		return this.detectFallback(trimmed);
 	}
 
 	/**
-	 * TypeScript fallback - упрощенная версия
+	 * TypeScript fallback — основной путь детекции
 	 */
 	private static detectFallback(line: string): FormatDetectionResult | null {
 		// Быстрое исключение комментариев

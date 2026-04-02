@@ -45,7 +45,6 @@ function bench(name: string, fn: () => void, iterations: number): BenchResult {
 
 async function run() {
   console.log('🚀 cookie.ts benchmark\n');
-  await CookieFormatDetector.wasm();
   
   const results: BenchResult[] = [];
   const fileResults: BenchResult[] = [];

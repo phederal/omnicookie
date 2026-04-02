@@ -9,7 +9,7 @@ async function profileOperations() {
 	console.log('🔍 Profiling Cookie Parser Operations\n');
 
 	// Инициализация
-	await CookieFormatDetector.wasm();
+
 
 	// Генерация тестовых данных
 	const smallFile = CookieFactory.generateMixedFile({ totalLines: 100 });

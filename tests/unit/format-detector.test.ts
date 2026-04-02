@@ -4,11 +4,6 @@ import { CookieFormat } from '../../src/types';
 import { SetCookieParser } from '../../src';
 
 describe('Format Detector', () => {
-	// Инициализация WASM если доступен
-	beforeAll(async () => {
-		await CookieFormatDetector.wasm();
-	});
-
 	describe('JSON', () => {
 		test('should detect simple JSON object', () => {
 			const result = CookieFormatDetector.detect('{"name":"test","value":"123","domain":"example.com"}');

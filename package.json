@@ -21,16 +21,13 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "bun run build:ts && bun run build:wasm && bun run build:copy-wasm",
+    "build": "tsc",
     "build:ts": "tsc",
-    "build:wasm": "bun run src/wasm/build-wasm.ts",
-    "build:copy-wasm": "bun run scripts/copy-wasm.ts",
     "bench": "bun run bench/index.ts",
     "bench:debug": "bun run bench/debug.ts",
     "benchmark": "bun run bench/index.ts",
     "benchmark:debug": "bun run bench/debug.ts",
     "test": "bun test",
-    "test:wasm": "bun test wasm",
     "test:parser": "bun test parser",
     "test:extractor": "bun test file-extractor",
     "test:detector": "bun test format-detector",
