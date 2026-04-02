@@ -75,10 +75,10 @@ describe('Format Detector', () => {
 			expect(result).not.toBeNull();
 			expect(result?.format).toBe(CookieFormat.SET_COOKIE);
 
-			// Но парсер должен отклонить такие строки
+			// Парсер теперь возвращает массив для нескольких cookies через запятую
 			const parsed = SetCookieParser.parse('cookie1=value1; cookie2=value2');
-			// SetCookieParser вернет только первый cookie
-			expect(parsed?.name).toBe('cookie1');
+			const cookies = Array.isArray(parsed) ? parsed : [parsed];
+			expect(cookies[0]?.name).toBe('cookie1');
 		});
 	});
 
