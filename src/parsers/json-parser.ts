@@ -11,12 +11,11 @@ export class JsonParser {
 				if (!item || typeof item !== 'object') continue;
 				if (!item.name || item.value === undefined || item.value === null) continue;
 
-				// Минимальная обработка - доверяем JSON структуре
-				const cookie: Partial<CookieRaw & { includeSubdomains: boolean }> = {
-					name: item.name,
-					value: String(item.value),
-					domain: item.domain,
-				};
+				// Минимальная обработка - доверяем JSON структуре (без прототипа для безопасности)
+				const cookie = Object.create(null) as Partial<CookieRaw & { includeSubdomains: boolean }>;
+				cookie.name = item.name;
+				cookie.value = String(item.value);
+				cookie.domain = item.domain;
 
 				// Копируем остальные поля если есть
 				if (item.path) cookie.path = item.path;

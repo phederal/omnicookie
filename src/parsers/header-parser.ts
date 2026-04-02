@@ -53,12 +53,12 @@ export class HeaderParser {
 		const cookies: Partial<CookieRaw>[] = [];
 
 		for (const [name, value] of Object.entries(parsed)) {
-			cookies.push({
-				name,
-				value,
-				domain,
-				path: '/',
-			});
+			const cookie = Object.create(null) as Partial<CookieRaw>;
+			cookie.name = name;
+			cookie.value = value;
+			cookie.domain = domain;
+			cookie.path = '/';
+			cookies.push(cookie);
 		}
 
 		return cookies;

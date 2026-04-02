@@ -38,14 +38,16 @@ export class NetscapeParser {
 
 		const isSubdomain = domain!.split('.').length > 2;
 
-		return {
-			domain: normalizeDomain(includeSubdomains === 'TRUE' && !isSubdomain ? '.' + domain! : domain!),
-			path: path || '/',
-			secure: secure === 'TRUE',
-			expires: parseInt(expires!, 10) || 0,
-			name,
-			value,
-			httpOnly,
-		};
+		// Создаём объект без прототипа для безопасности
+		const cookie = Object.create(null) as Partial<CookieRaw>;
+		cookie.domain = normalizeDomain(includeSubdomains === 'TRUE' && !isSubdomain ? '.' + domain! : domain!);
+		cookie.path = path || '/';
+		cookie.secure = secure === 'TRUE';
+		cookie.expires = parseInt(expires!, 10) || 0;
+		cookie.name = name;
+		cookie.value = value;
+		cookie.httpOnly = httpOnly;
+
+		return cookie;
 	}
 }

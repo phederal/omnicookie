@@ -45,12 +45,10 @@ export class SetCookieParser {
 		while (valueStart < valueEnd && (line.charCodeAt(valueStart) === 32 || line.charCodeAt(valueStart) === 9)) valueStart++;
 		while (valueEnd > valueStart && (line.charCodeAt(valueEnd - 1) === 32 || line.charCodeAt(valueEnd - 1) === 9)) valueEnd--;
 
-		// Базовый cookie объект
-		const cookie: Partial<CookieRaw> = {
-			name,
-			// domain: 'localhost', // default domain
-			value: line.substring(valueStart, valueEnd),
-		};
+		// Базовый cookie объект (без прототипа для безопасности)
+		const cookie = Object.create(null) as Partial<CookieRaw>;
+		cookie.name = name;
+		cookie.value = line.substring(valueStart, valueEnd);
 
 		// Быстрый парсинг атрибутов если есть
 		if (valueEnd < len) {
