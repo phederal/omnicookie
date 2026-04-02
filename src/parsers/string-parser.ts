@@ -1,10 +1,10 @@
 import type { CookieRaw } from '../types';
 
 /**
- * Cookie HTTP Header (RFC 6265)
+ * Cookie HTTP String (RFC 6265)
  * Быстрый парсер для строк вида "name1=value1; name2=value2"
  */
-export class HeaderParser {
+export class StringParser {
 	static parse(str: string): Record<string, string> {
 		const obj = Object.create(null); // NullObject для производительности
 		const len = str.length;

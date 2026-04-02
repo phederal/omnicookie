@@ -187,7 +187,7 @@ export class Cookie {
 
 		// Убираем точку из domain для Netscape формата
 		// const cleanDomain = this.domain?.startsWith('.') ? this.domain.substring(1) : this.domain || '';
-		
+
 		// Сохраняем domain как есть для Netscape формата (включая точку)
 		const cleanDomain = this.domain || '';
 
@@ -260,6 +260,14 @@ export class Cookie {
 	 */
 	stringify(): string {
 		return JSON.stringify(this.toJSON());
+	}
+
+	/**
+	 * Serialize the cookie to Cookie header format (name=value)
+	 * @returns {string}
+	 */
+	toCookieString(): string {
+		return `${this.name}=${this.value}`;
 	}
 
 	/**

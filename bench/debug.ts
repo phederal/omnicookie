@@ -564,7 +564,7 @@ const printDetailedResults = (results: BenchmarkResult[]) => {
 	console.log('\n📈 Performance Results');
 	// console.log('═'.repeat(130));
 
-	// Header
+	// String
 	console.log(
 		'Test Name'.padEnd(20) +
 			'│' +
