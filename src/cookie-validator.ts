@@ -2,8 +2,11 @@ import type { CookieRaw } from './types';
 import type { ValidationError } from './types';
 
 export class CookieValidator {
-	// Кэшированные regex для производительности
-	private static readonly DOMAIN_REGEX = /^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+	// RFC 6265 regex для валидации
+	private static readonly COOKIE_NAME_REGEX = /^[\u0021-\u003A\u003C\u003E-\u007E]+$/;
+	private static readonly COOKIE_VALUE_REGEX = /^[\u0021-\u003A\u003C-\u007E]*$/;
+	private static readonly DOMAIN_REGEX = /^\.?[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+	private static readonly PATH_REGEX = /^[\u0020-\u003A\u003D-\u007E]+$/;
 	private static readonly SAMESITE_VALUES = new Set(['Strict', 'Lax', 'None']);
 	static validate(cookie: Partial<CookieRaw>, lineNumber: number, rawData: string): ValidationError[] {
 		const errors: ValidationError[] = [];
@@ -88,29 +91,44 @@ export class CookieValidator {
 	}
 
 	private static isValidCookieValue(value: string): boolean {
-		// Value не должно содержать ;, \n, \r
-		return !value.includes(';') && !value.includes('\n') && !value.includes('\r') && value.length <= 4096; // RFC ограничение
+		if (value.length > 4096) return false;
+
+		// Value в кавычках — проверяем содержимое без кавычек (пробелы разрешены)
+		if (value.length >= 2 && value.charCodeAt(0) === 0x22 && value.charCodeAt(value.length - 1) === 0x22) {
+			const inner = value.slice(1, -1);
+			// cookie-octet: %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E + space (0x20)
+			for (let i = 0; i < inner.length; i++) {
+				const c = inner.charCodeAt(i);
+				if (
+					c !== 0x20 &&
+					c !== 0x21 &&
+					!(c >= 0x23 && c <= 0x2b) &&
+					!(c >= 0x2d && c <= 0x3a) &&
+					!(c >= 0x3c && c <= 0x5b) &&
+					!(c >= 0x5d && c <= 0x7e)
+				) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		// Value без кавычек — строгая RFC проверка (без пробелов)
+		return this.COOKIE_VALUE_REGEX.test(value);
 	}
 
 	private static isValidCookieName(name: string): boolean {
-		// Не должно содержать =, ;, и не должно начинаться/заканчиваться пробелами
-		return name.trim() === name && !name.includes('=') && !name.includes(';') && name.length > 0;
+		return name.length > 0 && this.COOKIE_NAME_REGEX.test(name);
 	}
 
 	private static isValidDomain(domain: string): boolean {
 		if (domain === 'localhost' || domain.startsWith('localhost:')) return true;
 		if (domain === 'bun' || domain.startsWith('bun:')) return true;
-
-		// Домен может начинаться с точки для поддоменов
-		const cleanDomain = domain.charCodeAt(0) === 46 ? domain.slice(1) : domain; // 46 = '.'
-
-		// Используем кэшированный regex
-		return this.DOMAIN_REGEX.test(cleanDomain) && cleanDomain.includes('.');
+		return this.DOMAIN_REGEX.test(domain) && domain.includes('.');
 	}
 
 	private static isValidPath(path: string): boolean {
-		// Path должен начинаться с / и не содержать пробелов
-		return typeof path === 'string' && path.startsWith('/') && !path.includes(' ') && !path.includes('\t');
+		return typeof path === 'string' && path.length > 0 && path.charCodeAt(0) === 0x2f && !path.includes(' ') && !path.includes('\t');
 	}
 
 	private static isValidTimestamp(timestamp: number): boolean {

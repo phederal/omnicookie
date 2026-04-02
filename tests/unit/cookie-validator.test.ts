@@ -116,12 +116,12 @@ describe('Validator', () => {
 		test('should accept valid cookie values', () => {
 			const validValues = [
 				'simple',
-				'with spaces inside',
 				'special-chars_123',
 				'encoded%20value',
 				'{"json":"data"}',
 				'', // empty is valid
 				'very' + 'long'.repeat(100), // long but under limit
+				'"with spaces in quotes"', // quoted value with spaces
 			];
 
 			for (const value of validValues) {
@@ -137,7 +137,7 @@ describe('Validator', () => {
 		});
 
 		test('should reject cookie values with prohibited characters', () => {
-			const invalidValues = ['value;with;semicolon', 'value\nwith\nnewline', 'value\rwith\rreturn'];
+			const invalidValues = ['value;with;semicolon', 'value\nwith\nnewline', 'value\rwith\rreturn', 'with spaces outside'];
 
 			for (const value of invalidValues) {
 				const cookie: Partial<CookieRaw> = {
