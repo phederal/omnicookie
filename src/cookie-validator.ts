@@ -3,7 +3,7 @@ import type { ValidationError } from './types';
 
 export class CookieValidator {
 	// RFC 6265 regex для валидации
-	private static readonly COOKIE_NAME_REGEX = /^[\u0021-\u003A\u003C\u003E-\u007E]+$/;
+	private static readonly COOKIE_NAME_REGEX = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 	private static readonly COOKIE_VALUE_REGEX = /^[\u0021-\u003A\u003C-\u007E]*$/;
 	private static readonly DOMAIN_REGEX = /^\.?[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
 	private static readonly PATH_REGEX = /^[\u0020-\u003A\u003D-\u007E]+$/;
@@ -21,7 +21,7 @@ export class CookieValidator {
 		} else if (!this.isValidCookieName(cookie.name)) {
 			errors.push({
 				line: lineNumber,
-				error: `Invalid cookie name: "${cookie.name}". Must not contain =, ;, or whitespace at edges`,
+				error: `Invalid cookie name: "${cookie.name}". Must be a valid RFC 9110 token (tchar only, no separators, whitespace, or controls)`,
 				rawData,
 			});
 		}
