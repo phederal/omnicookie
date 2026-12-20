@@ -271,6 +271,14 @@ export class Cookie {
 	}
 
 	/**
+	 * Alias for toCookieString()
+	 * @returns {string}
+	 */
+	toCookieHeader(): string {
+		return this.toCookieString();
+	}
+
+	/**
 	 * Parse a cookie string into a Cookie object
 	 * @param cookieString - The cookie string (Set-Cookie, Netscape, or JSON)
 	 * @returns {Cookie}
