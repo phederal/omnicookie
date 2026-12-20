@@ -307,7 +307,11 @@ export class Cookie {
 			if (parseResult.cookies.length === 0) {
 				throw new Error('No valid cookies found in string');
 			}
-			// Берем первый найденный cookie
+			if (parseResult.cookies.length > 1) {
+				throw new Error(
+					`Expected exactly one cookie in string, but found ${parseResult.cookies.length}`,
+				);
+			}
 			const cookieInit = parseResult.cookies[0];
 			return new Cookie(cookieInit);
 		} catch (error) {
