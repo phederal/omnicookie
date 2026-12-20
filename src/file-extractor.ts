@@ -1,5 +1,6 @@
 import { CookieFormat } from './types';
 import type { FormatDetectionResult } from './types';
+import { CookieFormatDetector } from './format-detector';
 
 interface ExtractorOptions {
 	includeLineNumbers?: boolean;
@@ -263,7 +264,10 @@ export class FileExtractor {
 				format = CookieFormat.NETSCAPE;
 			}
 		} else {
-			format = CookieFormat.SET_COOKIE;
+			format =
+				!line.includes(';') || CookieFormatDetector.hasSetCookieAttributes(line)
+					? CookieFormat.SET_COOKIE
+					: CookieFormat.COOKIE_STRING;
 		}
 
 		if (format) {

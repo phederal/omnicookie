@@ -159,7 +159,7 @@ export class CookieFormatDetector {
 	/**
 	 * Проверяет есть ли атрибуты Set-Cookie (Domain, Path, Expires и т.д.)
 	 */
-	private static hasSetCookieAttributes(line: string): boolean {
+	static hasSetCookieAttributes(line: string): boolean {
 		const lowerLine = line.toLowerCase();
 		
 		// Разбиваем на части по ; и проверяем каждую часть
