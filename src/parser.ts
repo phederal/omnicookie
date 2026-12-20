@@ -88,6 +88,22 @@ export class CookieParser {
 								}
 							}
 						}
+						if (detection.format === CookieFormat.JSON) {
+							let rawCount = 0;
+							try {
+								const rawParsed = JSON.parse(detection.lines[0]!);
+								rawCount = Array.isArray(rawParsed) ? rawParsed.length : 1;
+							} catch {
+								rawCount = 0;
+							}
+							let nonNullCount = 0;
+							for (let i = 0; i < parsedCookies.length; i++) {
+								if (parsedCookies[i]) nonNullCount++;
+							}
+							for (let missing = rawCount - nonNullCount; missing > 0; missing--) {
+								result.errors.push(`Line ${detectionLineNumber}: Failed to parse - no valid cookie found`);
+							}
+						}
 					} else {
 						// Одиночный объект - обрабатываем без создания массива
 						result.stats.total++;
@@ -105,6 +121,8 @@ export class CookieParser {
 							}
 						}
 					}
+				} else {
+					result.errors.push(`Line ${detectionLineNumber}: Failed to parse - no valid cookie found`);
 				}
 			} catch (error) {
 				result.errors.push(`Line ${detectionLineNumber}: Failed to parse - ${error instanceof Error ? error.message : 'Unknown error'}`);
