@@ -25,7 +25,7 @@ export class NetscapeParser {
 
 		// Создаём объект без прототипа для безопасности
 		const cookie = Object.create(null) as Partial<CookieRaw>;
-		cookie.domain = includeSubdomains === 'TRUE' ? '.' + normalizeDomain(bare) : normalizeDomain(domain!);
+		cookie.domain = includeSubdomains === 'TRUE' ? '.' + normalizeDomain(bare) : normalizeDomain(bare);
 		cookie.path = path || '/';
 		cookie.secure = secure === 'TRUE';
 		cookie.expires = parseInt(expires!, 10) || 0;
