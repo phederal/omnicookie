@@ -31,6 +31,8 @@ export class FileExtractor {
 		let jsonEscaped = false;
 		let lookaheadJsonStart = -1;
 		let lookaheadCompletes = false;
+		let inBlockComment = false;
+		let inHtmlComment = false;
 
 		// Один проход по всему контенту
 		for (let i = 0; i <= len; i++) {
@@ -51,7 +53,7 @@ export class FileExtractor {
 					while (endWithTabs > start && fileContent.charCodeAt(endWithTabs - 1) === 32) endWithTabs--;
 
 					if (start < end) {
-						const firstChar = fileContent.charCodeAt(start);
+						let firstChar = fileContent.charCodeAt(start);
 
 						// Быстрая проверка на наличие =
 						let hasEquals = false;
@@ -61,6 +63,96 @@ export class FileExtractor {
 								hasEquals = true;
 								break;
 							}
+						}
+
+						// Комментарии: состояния блочного/HTML-комментария и остаток в той же строке
+						let skipLine = false;
+						if (jsonStart < 0) {
+							let checkingComment = true;
+							while (checkingComment && start < end) {
+								checkingComment = false;
+								if (inBlockComment) {
+									let closeIndex = -1;
+									for (let j = start; j + 1 < end; j++) {
+										if (fileContent.charCodeAt(j) === 42 && fileContent.charCodeAt(j + 1) === 47) {
+											closeIndex = j;
+											break;
+										}
+									}
+									if (closeIndex === -1) {
+										skipLine = true;
+										break;
+									}
+									inBlockComment = false;
+									start = closeIndex + 2;
+								} else if (inHtmlComment) {
+									let closeIndex = -1;
+									for (let j = start; j + 2 < end; j++) {
+										if (
+											fileContent.charCodeAt(j) === 45 &&
+											fileContent.charCodeAt(j + 1) === 45 &&
+											fileContent.charCodeAt(j + 2) === 62
+										) {
+											closeIndex = j;
+											break;
+										}
+									}
+									if (closeIndex === -1) {
+										skipLine = true;
+										break;
+									}
+									inHtmlComment = false;
+									start = closeIndex + 3;
+								} else if (end - start >= 2 && fileContent.charCodeAt(start) === 47 && fileContent.charCodeAt(start + 1) === 42) {
+									let closeIndex = -1;
+									for (let j = start + 2; j + 1 < end; j++) {
+										if (fileContent.charCodeAt(j) === 42 && fileContent.charCodeAt(j + 1) === 47) {
+											closeIndex = j;
+											break;
+										}
+									}
+									if (closeIndex === -1) {
+										inBlockComment = true;
+										skipLine = true;
+										break;
+									}
+									start = closeIndex + 2;
+								} else if (
+									end - start >= 4 &&
+									fileContent.charCodeAt(start) === 60 &&
+									fileContent.charCodeAt(start + 1) === 33 &&
+									fileContent.charCodeAt(start + 2) === 45 &&
+									fileContent.charCodeAt(start + 3) === 45
+								) {
+									let closeIndex = -1;
+									for (let j = start + 2; j + 2 < end; j++) {
+										if (
+											fileContent.charCodeAt(j) === 45 &&
+											fileContent.charCodeAt(j + 1) === 45 &&
+											fileContent.charCodeAt(j + 2) === 62
+										) {
+											closeIndex = j;
+											break;
+										}
+									}
+									if (closeIndex === -1) {
+										inHtmlComment = true;
+										skipLine = true;
+										break;
+									}
+									start = closeIndex + 3;
+								} else {
+									break;
+								}
+
+								while (start < end && (fileContent.charCodeAt(start) === 32 || fileContent.charCodeAt(start) === 9 || fileContent.charCodeAt(start) === 65279)) start++;
+								if (start >= end) {
+									skipLine = true;
+									break;
+								}
+								checkingComment = true;
+							}
+							if (!skipLine && start < end) firstChar = fileContent.charCodeAt(start);
 						}
 
 						// Обработка продолжения JSON
@@ -281,7 +373,9 @@ export class FileExtractor {
 							}
 						}
 						// Проверка на комментарий
-						else if (firstChar === 35) {
+						else if (skipLine) {
+							// Строка целиком внутри комментария или после закрывающего маркера пуста
+						} else if (firstChar === 35) {
 							// #
 							// Проверяем точный префикс #HttpOnly_
 							if (fileContent.startsWith('#HttpOnly_', start)) {
@@ -301,14 +395,8 @@ export class FileExtractor {
 								}
 							}
 							// Иначе это комментарий - пропускаем
-						} else if (firstChar === 47 && end - start > 1) {
-							// /
-							const second = fileContent.charCodeAt(start + 1);
-							if (second !== 47 && second !== 42) {
-								// не // и не /*
-								// Это может быть cookie
-								this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
-							}
+						} else if (firstChar === 47) {
+							// / в начале строки: комментарий или путь, cookie так не начинается
 						}
 						// JSON начало
 						else if (firstChar === 123 || firstChar === 91) {

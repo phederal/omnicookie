@@ -14,6 +14,25 @@ export class CookieFormatDetector {
 			return { format: CookieFormat.JSON, lines: [line] };
 		}
 
+		// Комментарии раньше fast-path с '=' и ';', иначе закомментированное станет cookie
+		if (trimmed.startsWith('#')) {
+			if (!trimmed.startsWith('#HttpOnly_')) return null;
+		} else if (trimmed.startsWith('//')) {
+			return null;
+		} else if (trimmed.startsWith('/*')) {
+			const closeIndex = trimmed.indexOf('*/', 2);
+			if (closeIndex === -1) return null;
+			const remainder = trimmed.slice(closeIndex + 2).trim();
+			if (remainder.length === 0) return null;
+			return this.detect(remainder);
+		} else if (trimmed.startsWith('<!--')) {
+			const closeIndex = trimmed.indexOf('-->', 2);
+			if (closeIndex === -1) return null;
+			const remainder = trimmed.slice(closeIndex + 3).trim();
+			if (remainder.length === 0) return null;
+			return this.detect(remainder);
+		}
+
 		// Строгая Netscape-проверка: раньше '='&&';' fast-path, иначе значение с '=' ломает детекцию
 		const strictCleanLine = trimmed.startsWith('#HttpOnly_') ? trimmed.slice(10) : trimmed;
 		const strictFields = this.splitFields(strictCleanLine);
