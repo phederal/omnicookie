@@ -23,7 +23,7 @@ export class JsonParser {
 				}
 
 				// Копируем остальные поля если есть
-				if (item.path) cookie.path = item.path;
+				if (typeof item.path === 'string' && item.path.length > 0 && item.path.charCodeAt(0) === 0x2f) cookie.path = item.path;
 				if (typeof item.expires === 'number') cookie.expires = item.expires;
 				else if (typeof item.expires === 'string') {
 					const ts = Date.parse(item.expires);

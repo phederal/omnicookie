@@ -120,7 +120,13 @@ export class CookieValidator {
 	}
 
 	private static isValidPath(path: string): boolean {
-		return typeof path === 'string' && path.length > 0 && path.charCodeAt(0) === 0x2f && !path.includes(' ') && !path.includes('\t');
+		if (typeof path !== 'string' || path.length === 0 || path.charCodeAt(0) !== 0x2f) return false;
+		if (path.includes(' ') || path.includes('\t') || path.includes(';')) return false;
+		for (let i = 0; i < path.length; i++) {
+			const c = path.charCodeAt(i);
+			if (c < 0x20 || c === 0x7f) return false;
+		}
+		return true;
 	}
 
 	private static isValidTimestamp(timestamp: number): boolean {

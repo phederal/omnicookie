@@ -82,7 +82,7 @@ export class SetCookieParser {
 							if (attrValue) cookie.domain = normalizeDomain(attrValue);
 							break;
 						case 'path':
-							cookie.path = attrValue;
+							if (attrValue && attrValue.charCodeAt(0) === 0x2f) cookie.path = attrValue;
 							break;
 						case 'max-age':
 							const maxAge = parseInt(attrValue, 10);
