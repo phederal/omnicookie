@@ -39,7 +39,7 @@ export class FileExtractor {
 					let start = lineStart;
 					let end = i;
 
-					while (start < end && (fileContent.charCodeAt(start) === 32 || fileContent.charCodeAt(start) === 9)) start++;
+					while (start < end && (fileContent.charCodeAt(start) === 32 || fileContent.charCodeAt(start) === 9 || fileContent.charCodeAt(start) === 65279)) start++;
 					while (end > start && (fileContent.charCodeAt(end - 1) === 32 || fileContent.charCodeAt(end - 1) === 9)) end--;
 
 					// Конец без обрезки хвостовых табов (только пробелы): завершающий таб
