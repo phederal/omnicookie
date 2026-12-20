@@ -87,17 +87,63 @@ export class SetCookieParser {
 						case 'max-age':
 							if (/^-?\d+$/.test(attrValue)) cookie.maxAge = parseInt(attrValue, 10);
 							break;
-						case 'expires':
-							// Простой парсинг - только unix timestamp
-							const num = parseInt(attrValue, 10);
-							if (!isNaN(num)) {
-								cookie.expires = num;
-							} else {
-								// Пробуем Date.parse для GMT дат
-								const ts = Date.parse(attrValue);
-								if (!isNaN(ts)) cookie.expires = Math.floor(ts / 1000);
+						case 'expires': {
+							// Bare unix timestamp — pinned library extension (full match only)
+							if (/^-?\d+$/.test(attrValue)) {
+								cookie.expires = parseInt(attrValue, 10);
+								break;
 							}
+							// RFC 6265 §5.1.1 cookie-date token algorithm
+							const tokens = attrValue.split(/[^0-9A-Za-z:]+/).filter(Boolean);
+							const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+							let day: number | undefined;
+							let monthIdx: number | undefined;
+							let year: number | undefined;
+							let hour: number | undefined;
+							let minute: number | undefined;
+							let second: number | undefined;
+							let invalid = false;
+							for (const token of tokens) {
+								const timeMatch = /^\d{1,2}:\d{1,2}:\d{1,2}$/.exec(token);
+								if (hour === undefined && timeMatch) {
+									const parts = timeMatch[0].split(':');
+									hour = parseInt(parts[0]!, 10);
+									minute = parseInt(parts[1]!, 10);
+									second = parseInt(parts[2]!, 10);
+									if (hour > 23 || minute > 59 || second > 59) {
+										invalid = true;
+										break;
+									}
+								} else if (day === undefined && /^\d{1,2}$/.test(token)) {
+									day = parseInt(token, 10);
+								} else if (monthIdx === undefined && monthNames.indexOf(token.substring(0, 3).toLowerCase()) !== -1) {
+									monthIdx = monthNames.indexOf(token.substring(0, 3).toLowerCase());
+								} else if (year === undefined && /^\d{2,4}$/.test(token)) {
+									let y = parseInt(token, 10);
+									if (y >= 70 && y <= 99) y += 1900;
+									else if (y < 70) y += 2000;
+									year = y;
+								}
+							}
+							if (invalid || day === undefined || monthIdx === undefined || year === undefined || hour === undefined || minute === undefined || second === undefined) {
+								break;
+							}
+							if (day < 1 || day > 31) break;
+							const date = new Date(Date.UTC(year, monthIdx, day, hour, minute, second));
+							if (
+								isNaN(date.getTime()) ||
+								date.getUTCFullYear() !== year ||
+								date.getUTCMonth() !== monthIdx ||
+								date.getUTCDate() !== day ||
+								date.getUTCHours() !== hour ||
+								date.getUTCMinutes() !== minute ||
+								date.getUTCSeconds() !== second
+							) {
+								break;
+							}
+							cookie.expires = Math.floor(date.getTime() / 1000);
 							break;
+						}
 						case 'samesite':
 							if (attrValue === 'Strict' || attrValue === 'Lax' || attrValue === 'None') {
 								cookie.sameSite = attrValue as 'Strict' | 'Lax' | 'None';
