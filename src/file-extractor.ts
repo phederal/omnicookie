@@ -346,7 +346,7 @@ export class FileExtractor {
 		};
 
 		if (includeLineNumbers) {
-			(result as any).lineNumber = lineNumber;
+			result.lineNumber = lineNumber;
 		}
 
 		results.push(result);

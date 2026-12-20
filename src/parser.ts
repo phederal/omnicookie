@@ -46,13 +46,15 @@ export class CookieParser {
 		};
 
 		// Извлекаем потенциальные cookie строки
-		const detectedLines = FileExtractor.extractCookieLines(fileContent);
+		const detectedLines = FileExtractor.extractCookieLines(fileContent, { includeLineNumbers: true });
 		let lineNumber = 0;
 
 		for (const detection of detectedLines) {
 			lineNumber++;
 
 			if (!detection || !detection.lines) continue;
+
+			const detectionLineNumber = detection.lineNumber ?? lineNumber;
 
 			try {
 				const parsedCookies = this.parseByFormat(detection.format, detection.lines[0]!);
@@ -65,7 +67,7 @@ export class CookieParser {
 							// Пропускаем undefined значения из массива
 							if (!parsedCookie) continue;
 							result.stats.total++;
-							const validationErrors = CookieValidator.validate(parsedCookie, lineNumber, detection.lines[0]!);
+							const validationErrors = CookieValidator.validate(parsedCookie, detectionLineNumber, detection.lines[0]!);
 							if (validationErrors.length === 0) {
 								result.cookies.push(parsedCookie as CookieRaw);
 								result.stats.valid++;
@@ -75,7 +77,7 @@ export class CookieParser {
 								for (let j = 0; j < validationErrors.length; j++) {
 									const err = validationErrors[j];
 									if (err && err.error) {
-										result.errors.push(err.error);
+										result.errors.push(`Line ${detectionLineNumber}: ${err.error}`);
 									}
 								}
 							}
@@ -83,7 +85,7 @@ export class CookieParser {
 					} else {
 						// Одиночный объект - обрабатываем без создания массива
 						result.stats.total++;
-						const validationErrors = CookieValidator.validate(parsedCookies, lineNumber, detection.lines[0]!);
+						const validationErrors = CookieValidator.validate(parsedCookies, detectionLineNumber, detection.lines[0]!);
 						if (validationErrors.length === 0) {
 							result.cookies.push(parsedCookies as CookieRaw);
 							result.stats.valid++;
@@ -92,14 +94,14 @@ export class CookieParser {
 							for (let j = 0; j < validationErrors.length; j++) {
 								const err = validationErrors[j];
 								if (err && err.error) {
-									result.errors.push(err.error);
+									result.errors.push(`Line ${detectionLineNumber}: ${err.error}`);
 								}
 							}
 						}
 					}
 				}
 			} catch (error) {
-				result.errors.push(`Line ${lineNumber}: Failed to parse - ${error instanceof Error ? error.message : 'Unknown error'}`);
+				result.errors.push(`Line ${detectionLineNumber}: Failed to parse - ${error instanceof Error ? error.message : 'Unknown error'}`);
 			}
 		}
 
@@ -144,8 +146,14 @@ export class CookieParser {
 				finalResult.stats.formats[format as CookieFormat] += chunkResult.stats.formats[format as CookieFormat];
 			});
 
-			// Подсчитываем строки в текущем чанке для корректного номера
-			globalLineNumber += chunk.split('\n').length;
+			// Подсчитываем строки в текущем чанке для корректного номера:
+			// смещение — число символов новой строки в предыдущих чанках
+			// (trailing newline не создаёт лишнюю строку).
+			let newlineCount = 0;
+			for (let i = 0; i < chunk.length; i++) {
+				if (chunk.charCodeAt(i) === 10) newlineCount++;
+			}
+			globalLineNumber += newlineCount;
 		}
 
 		return finalResult;

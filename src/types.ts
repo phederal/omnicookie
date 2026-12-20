@@ -52,6 +52,7 @@ export interface ValidationError {
 export interface FormatDetectionResult {
 	format: CookieFormat;
 	lines: string[];
+	lineNumber?: number;
 }
 
 export interface ParserConfig {
