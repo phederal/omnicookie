@@ -81,6 +81,14 @@ export class CookieValidator {
 			});
 		}
 
+		if (cookie.sameSite === 'None' && cookie.secure !== true) {
+			errors.push({
+				line: lineNumber,
+				error: 'SameSite=None requires Secure',
+				rawData,
+			});
+		}
+
 		return errors;
 	}
 

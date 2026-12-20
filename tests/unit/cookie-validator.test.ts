@@ -364,6 +364,7 @@ describe('Validator', () => {
 					value: 'value',
 					domain: 'example.com',
 					sameSite: sameSite as 'Strict' | 'Lax' | 'None',
+					...(sameSite === 'None' ? { secure: true } : {}),
 				};
 
 				const errors = CookieValidator.validate(cookie, 1, `sameSite: ${sameSite}`);
