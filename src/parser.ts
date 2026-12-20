@@ -11,6 +11,9 @@ export class CookieParser {
 	static parse(fileContent: string | object, config?: ParserConfig) {
 		if (!config) config = {};
 		if (typeof config.chunk === 'undefined') config.chunk = 50000;
+		if (!Number.isInteger(config.chunk) || config.chunk <= 0) {
+			throw new RangeError('chunk must be a positive integer');
+		}
 
 		if (typeof fileContent === 'object') {
 			fileContent = JSON.stringify(fileContent);
@@ -178,6 +181,11 @@ export class CookieParser {
 				// Если нашли перенос строки в разумных пределах
 				if (newlinePos > position && end - newlinePos < 1000) {
 					end = newlinePos + 1; // +1 чтобы включить сам \n
+				} else {
+					// Нет переноса назад в разумных пределах — не резать посреди строки,
+					// искать следующий перенос вперёд (или EOF).
+					const fwd = content.indexOf('\n', end);
+					end = fwd === -1 ? content.length : fwd + 1;
 				}
 			}
 
