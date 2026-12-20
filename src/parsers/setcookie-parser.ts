@@ -71,6 +71,7 @@ export class SetCookieParser {
 					const flag = line.substring(pos, attrEnd).trim().toLowerCase();
 					if (flag === 'secure') cookie.secure = true;
 					else if (flag === 'httponly') cookie.httpOnly = true;
+					else if (flag === 'partitioned') cookie.partitioned = true;
 				} else {
 					// Атрибут со значением
 					const attrName = line.substring(pos, eqIdx).trim().toLowerCase();

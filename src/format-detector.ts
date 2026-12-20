@@ -163,6 +163,7 @@ export class CookieFormatDetector {
 			if (part.startsWith('samesite=')) return true;
 			// Проверяем флаги
 			if (part === 'secure' || part === 'httponly') return true;
+			if (part === 'partitioned') return true;
 		}
 		
 		return false;
