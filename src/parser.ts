@@ -191,6 +191,45 @@ export class CookieParser {
 				}
 			}
 
+			// JSON-aware extension (RFC 8259 §2): a JSON text may span newlines,
+			// so a boundary inside an incomplete JSON value would split the record.
+			if (end < content.length) {
+				let depth = 0;
+				let inString = false;
+				let escaped = false;
+				const boundary = end;
+
+				for (let i = position; i < content.length; i++) {
+					const ch = content.charAt(i);
+
+					if (inString) {
+						if (escaped) {
+							escaped = false;
+						} else if (ch === '\\') {
+							escaped = true;
+						} else if (ch === '"') {
+							inString = false;
+						}
+					} else if (ch === '"') {
+						inString = true;
+					} else if (ch === '{' || ch === '[') {
+						depth++;
+					} else if (ch === '}' || ch === ']') {
+						if (depth > 0) depth--;
+					}
+
+					if (i === boundary - 1) {
+						if (depth === 0 && !inString) break;
+					} else if (i >= boundary) {
+						if (depth === 0 && !inString) {
+							end = i + 1;
+							break;
+						}
+						if (i === content.length - 1) end = content.length;
+					}
+				}
+			}
+
 			yield content.substring(position, end);
 			position = end;
 		}
