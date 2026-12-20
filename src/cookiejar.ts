@@ -6,19 +6,34 @@ export class CookieJar {
 	constructor(cookies?: Cookie[] | Cookie | CookieJar | CookieJar[]) {
 		this._cookies = [];
 
-		if (cookies) {
-			if (Array.isArray(cookies)) {
-				if (cookies.every((c) => c instanceof Cookie)) {
-					cookies.forEach((cookie) => this.add(cookie));
-				} else if (cookies.every((c) => c instanceof CookieJar)) {
-					cookies.forEach((jar) => jar.cookies.forEach((cookie) => this.add(cookie)));
-				}
-			} else if (cookies instanceof CookieJar) {
-				cookies.cookies.forEach((cookie) => this.add(cookie));
-			} else if (cookies instanceof Cookie) {
-				this.add(cookies);
-			}
+		if (cookies === undefined) {
+			return;
 		}
+
+		if (Array.isArray(cookies)) {
+			for (const cookie of cookies as unknown[]) {
+				if (cookie instanceof Cookie) {
+					this.add(cookie);
+				} else if (cookie instanceof CookieJar) {
+					cookie.cookies.forEach((c) => this.add(c));
+				} else {
+					throw new TypeError('CookieJar constructor expects a Cookie, CookieJar, or an array of Cookie and CookieJar instances, or no argument');
+				}
+			}
+			return;
+		}
+
+		if (cookies instanceof CookieJar) {
+			cookies.cookies.forEach((cookie) => this.add(cookie));
+			return;
+		}
+
+		if (cookies instanceof Cookie) {
+			this.add(cookies);
+			return;
+		}
+
+		throw new TypeError('CookieJar constructor expects a Cookie, CookieJar, or an array of Cookie and CookieJar instances, or no argument');
 	}
 
 	get cookies() {
