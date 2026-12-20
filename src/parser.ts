@@ -19,6 +19,8 @@ export class CookieParser {
 			fileContent = JSON.stringify(fileContent);
 		}
 
+		if (fileContent.charCodeAt(0) === 0xFEFF) fileContent = fileContent.slice(1);
+
 		// Automatically use chunks for large files // >250KB
 		if (config.forceChunks || fileContent.length > config.chunk * 5) {
 			return this.parseWithChunks(fileContent, config);
