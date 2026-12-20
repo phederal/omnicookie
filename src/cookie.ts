@@ -134,9 +134,16 @@ export class Cookie {
 
 	/**
 	 * Whether the cookie is expired
+	 *
+	 * Per RFC 6265 §5.2.2, Max-Age takes precedence over Expires: a
+	 * `maxAge` of 0 or less expires immediately. A positive `maxAge`
+	 * cannot be judged here, because expiry also depends on when the
+	 * cookie was received — and this class does not store a receipt
+	 * timestamp.
 	 * @returns {boolean}
 	 */
 	isExpired(): boolean {
+		if (this.maxAge !== undefined && this.maxAge <= 0) return true;
 		if (!this.expires) return false;
 		let expirationDate: Date;
 		if (typeof this.expires === 'number') {
