@@ -28,7 +28,8 @@ export class NetscapeParser {
 		cookie.domain = includeSubdomains === 'TRUE' ? '.' + normalizeDomain(bare) : normalizeDomain(bare);
 		cookie.path = path || '/';
 		cookie.secure = secure === 'TRUE';
-		cookie.expires = parseInt(expires!, 10) || 0;
+		const expiresTs = parseInt(expires!, 10);
+		if (!Number.isNaN(expiresTs) && expiresTs !== 0) cookie.expires = expiresTs;
 		cookie.name = name;
 		cookie.value = value;
 		cookie.httpOnly = httpOnly;

@@ -144,7 +144,7 @@ export class Cookie {
 	 */
 	isExpired(): boolean {
 		if (this.maxAge !== undefined && this.maxAge <= 0) return true;
-		if (!this.expires) return false;
+		if (this.expires === undefined) return false;
 		let expirationDate: Date;
 		if (typeof this.expires === 'number') {
 			expirationDate = new Date(this.expires * 1000); // unix timestamp to Date
@@ -164,7 +164,7 @@ export class Cookie {
 		let result = `${this.name}=${this.value}`;
 		if (this.domain) result += `; Domain=${this.domain}`;
 		if (this.path) result += `; Path=${this.path}`;
-		if (this.expires) {
+		if (this.expires !== undefined) {
 			let expirationDate: Date;
 			if (typeof this.expires === 'number') {
 				expirationDate = new Date(this.expires * 1000); // unix timestamp to Date
@@ -203,7 +203,7 @@ export class Cookie {
 
 		// Обрабатываем expires - может быть number, Date или string
 		let expiresValue = '0';
-		if (this.expires) {
+		if (this.expires !== undefined) {
 			if (typeof this.expires === 'number') {
 				expiresValue = this.expires.toString(); // unix timestamp как есть
 			} else if (typeof this.expires === 'string') {
@@ -241,7 +241,7 @@ export class Cookie {
 		if (this.partitioned) result.partitioned = this.partitioned;
 
 		// Обрабатываем expires - может быть number, Date или string
-		if (this.expires) {
+		if (this.expires !== undefined) {
 			if (typeof this.expires === 'number') {
 				result.expires = this.expires; // unix timestamp как есть
 			} else if (typeof this.expires === 'string') {
