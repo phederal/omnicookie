@@ -36,11 +36,11 @@ export class NetscapeParser {
 
 		const [domain, includeSubdomains, path, secure, expires, name, value] = parts;
 
-		const isSubdomain = domain!.split('.').length > 2;
+		const bare = domain!.startsWith('.') ? domain!.slice(1) : domain!;
 
 		// Создаём объект без прототипа для безопасности
 		const cookie = Object.create(null) as Partial<CookieRaw>;
-		cookie.domain = normalizeDomain(includeSubdomains === 'TRUE' && !isSubdomain ? '.' + domain! : domain!);
+		cookie.domain = includeSubdomains === 'TRUE' ? '.' + normalizeDomain(bare) : normalizeDomain(domain!);
 		cookie.path = path || '/';
 		cookie.secure = secure === 'TRUE';
 		cookie.expires = parseInt(expires!, 10) || 0;
