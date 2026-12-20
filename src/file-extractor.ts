@@ -29,6 +29,8 @@ export class FileExtractor {
 		let jsonBracketCount = 0;
 		let inJsonString = false;
 		let jsonEscaped = false;
+		let lookaheadJsonStart = -1;
+		let lookaheadCompletes = false;
 
 		// Один проход по всему контенту
 		for (let i = 0; i <= len; i++) {
@@ -65,6 +67,7 @@ export class FileExtractor {
 						if (jsonStart >= 0) {
 							// Проверяем, не выглядит ли эта строка как обычная cookie
 							let looksLikeCookie = false;
+							let interruptsAsSingleLineJson = false;
 							if (hasEquals) {
 								// Если есть = и нет JSON символов в начале, вероятно это cookie
 								looksLikeCookie =
@@ -74,6 +77,135 @@ export class FileExtractor {
 									firstChar !== 93 && // не [ ]
 									firstChar !== 34 &&
 									firstChar !== 44; // не " ,
+							}
+
+							if (!looksLikeCookie) {
+								// Строгая Netscape-строка без '=' тоже прерывает усечённый JSON.
+								if (this.isStrictNetscape(fileContent.substring(start, endWithTabs))) {
+									looksLikeCookie = true;
+								} else if ((firstChar === 123 || firstChar === 91) && fileContent.charCodeAt(end - 1) !== 44) {
+									// Завершённая однострочная JSON-запись: баланс {}/[] возвращается в 0
+									// вне строки (с учётом экранирования), и строка не заканчивается запятой.
+									let braces = 0;
+									let brackets = 0;
+									let inStr = false;
+									let escaped = false;
+									for (let j = start; j < end; j++) {
+										const char = fileContent.charCodeAt(j);
+										if (escaped) {
+											escaped = false;
+											continue;
+										}
+										if (char === 92 && inStr) {
+											escaped = true;
+											continue;
+										}
+										if (char === 34) {
+											inStr = !inStr;
+											continue;
+										}
+										if (!inStr) {
+											if (char === 123) braces++;
+											else if (char === 125) braces--;
+											else if (char === 91) brackets++;
+											else if (char === 93) brackets--;
+										}
+									}
+									if (!inStr && braces === 0 && brackets === 0) {
+										// Не прерывать валидное продолжение: после ':'/'[' '{'/'[' — значение/элемент,
+										// после ',' — только если это следующий элемент массива (верх стека '[').
+										// Такое продолжение прерывать лишь если открытый JSON так и не закроется.
+										let prevChar = 0;
+										for (let p = start - 1; p >= jsonStart; p--) {
+											const prev = fileContent.charCodeAt(p);
+											if (prev !== 32 && prev !== 9 && prev !== 10 && prev !== 13) {
+												prevChar = prev;
+												break;
+											}
+										}
+										let legitimateContinuation = false;
+										if (!inJsonString) {
+											if (prevChar === 58 || prevChar === 91) {
+												legitimateContinuation = true;
+											} else if (prevChar === 44) {
+												const stack: number[] = [];
+												let scanInStr = false;
+												let scanEscaped = false;
+												for (let j = jsonStart; j < start; j++) {
+													const scanChar = fileContent.charCodeAt(j);
+													if (scanEscaped) {
+														scanEscaped = false;
+														continue;
+													}
+													if (scanChar === 92 && scanInStr) {
+														scanEscaped = true;
+														continue;
+													}
+													if (scanChar === 34) {
+														scanInStr = !scanInStr;
+														continue;
+													}
+													if (!scanInStr) {
+														if (scanChar === 123 || scanChar === 91) stack.push(scanChar);
+														else if ((scanChar === 125 || scanChar === 93) && stack.length > 0) stack.pop();
+													}
+												}
+												legitimateContinuation = stack[stack.length - 1] === 91;
+											}
+										}
+
+										let interrupt = !legitimateContinuation;
+										if (legitimateContinuation) {
+											let completes: boolean;
+											if (lookaheadJsonStart === jsonStart) {
+												completes = lookaheadCompletes;
+											} else {
+												completes = false;
+												let depthBrace = jsonBraceCount + braces;
+												let depthBracket = jsonBracketCount + brackets;
+												if (depthBrace === 0 && depthBracket === 0) {
+													completes = true;
+												} else {
+													let scanInStr = false;
+													let scanEscaped = false;
+													for (let j = end; j < len; j++) {
+														const scanChar = fileContent.charCodeAt(j);
+														if (scanEscaped) {
+															scanEscaped = false;
+															continue;
+														}
+														if (scanChar === 92 && scanInStr) {
+															scanEscaped = true;
+															continue;
+														}
+														if (scanChar === 34) {
+															scanInStr = !scanInStr;
+															continue;
+														}
+														if (!scanInStr) {
+															if (scanChar === 123) depthBrace++;
+															else if (scanChar === 125) depthBrace--;
+															else if (scanChar === 91) depthBracket++;
+															else if (scanChar === 93) depthBracket--;
+															if (depthBrace === 0 && depthBracket === 0) {
+																completes = true;
+																break;
+															}
+														}
+													}
+												}
+												lookaheadJsonStart = jsonStart;
+												lookaheadCompletes = completes;
+											}
+											interrupt = !completes;
+										}
+
+										if (interrupt) {
+											looksLikeCookie = true;
+											interruptsAsSingleLineJson = true;
+										}
+									}
+								}
 							}
 
 							if (looksLikeCookie) {
@@ -93,8 +225,19 @@ export class FileExtractor {
 								inJsonString = false;
 								jsonEscaped = false;
 
-								// Обрабатываем текущую строку как обычную
-								this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
+								if (interruptsAsSingleLineJson) {
+									// Свежая строка по обычному пути для JSON-начала: завершённый однострочный JSON.
+									const singleLineJsonSize = end - start;
+									if (singleLineJsonSize <= maxJsonSize) {
+										const line = fileContent.substring(start, end);
+										this.addResult(results, CookieFormat.JSON, line, lineNumber, includeLineNumbers);
+									} else {
+										onJsonTooLarge?.(lineNumber, singleLineJsonSize);
+									}
+								} else {
+									// Обрабатываем текущую строку как обычную
+									this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
+								}
 							} else {
 								// Обновляем счетчики JSON для текущей строки
 								for (let j = start; j < end; j++) {
