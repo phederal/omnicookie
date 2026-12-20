@@ -212,6 +212,8 @@ export class Cookie {
 			} else {
 				expiresValue = Math.floor(this.expires.getTime() / 1000).toString(); // Date → unix
 			}
+		} else if (this.maxAge !== undefined) {
+			expiresValue = (Math.floor(Date.now() / 1000) + this.maxAge).toString();
 		}
 
 		const prefix = this.httpOnly ? '#HttpOnly_' : '';
