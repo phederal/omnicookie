@@ -6,6 +6,10 @@ import type { CookieRaw } from '../types';
  */
 export class StringParser {
 	static parse(str: string): Record<string, string> {
+		return this.parseInternal(str, true);
+	}
+
+	private static parseInternal(str: string, shouldDecode: boolean): Record<string, string> {
 		const obj = Object.create(null); // NullObject для производительности
 		const len = str.length;
 
@@ -35,7 +39,8 @@ export class StringParser {
 			if (obj[key] === undefined) {
 				const valStartIdx = this.skipWhitespace(str, eqIdx + 1, endIdx);
 				const valEndIdx = this.trimEndWhitespace(str, endIdx, valStartIdx);
-				const value = this.decode(str.slice(valStartIdx, valEndIdx));
+				const rawValue = str.slice(valStartIdx, valEndIdx);
+				const value = shouldDecode ? this.decode(rawValue) : rawValue;
 				obj[key] = value;
 			}
 
@@ -49,7 +54,7 @@ export class StringParser {
 	 * Конвертирует в формат CookieRaw для совместимости с остальной системой
 	 */
 	static parseToRawArray(str: string, domain: string = 'localhost'): Partial<CookieRaw>[] {
-		const parsed = this.parse(str);
+		const parsed = this.parseInternal(str, false);
 		const cookies: Partial<CookieRaw>[] = [];
 
 		for (const [name, value] of Object.entries(parsed)) {
