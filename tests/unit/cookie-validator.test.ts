@@ -173,6 +173,7 @@ describe('Validator', () => {
 				'deep.sub.example.com',
 				'example.co.uk',
 				'localhost',
+				'example',
 				'test-domain.com',
 				'xn--example.com', // IDN
 			];
@@ -193,7 +194,6 @@ describe('Validator', () => {
 				{ domain: '', error: 'Invalid domain' },
 				{ domain: '.', error: 'Invalid domain' },
 				{ domain: '..example.com', error: 'Invalid domain' },
-				{ domain: 'example', error: 'Invalid domain' },
 				{ domain: 'example..com', error: 'Invalid domain' },
 				{ domain: '-example.com', error: 'Invalid domain' },
 				{ domain: 'example.com-', error: 'Invalid domain' },

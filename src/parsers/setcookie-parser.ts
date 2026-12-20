@@ -79,7 +79,7 @@ export class SetCookieParser {
 
 					switch (attrName) {
 						case 'domain':
-							cookie.domain = normalizeDomain(attrValue);
+							if (attrValue) cookie.domain = normalizeDomain(attrValue);
 							break;
 						case 'path':
 							cookie.path = attrValue;

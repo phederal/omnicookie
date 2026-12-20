@@ -122,7 +122,7 @@ export class Cookie {
 	}
 
 	private applyOptions(options: CookieInit): void {
-		if (options.domain !== undefined) this.domain = options.domain;
+		if (options.domain !== undefined) this.domain = options.domain.trim().toLowerCase();
 		if (options.path !== undefined) this.path = options.path;
 		if (options.expires !== undefined) this.expires = options.expires;
 		if (options.maxAge !== undefined) this.maxAge = options.maxAge;

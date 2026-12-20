@@ -1,8 +1,10 @@
 export function normalizeDomain(domain: string): string {
 	if (!domain || typeof domain !== 'string') return domain;
 
-	// Убираем лишние пробелы
-	const cleanDomain = domain.trim();
+	// Убираем лишние пробелы, срезаем одну хвостовую точку и приводим к нижнему регистру (RFC 6265 §5.2.3)
+	let cleanDomain = domain.trim();
+	if (cleanDomain.endsWith('.')) cleanDomain = cleanDomain.slice(0, -1);
+	cleanDomain = cleanDomain.toLowerCase();
 
 	// Если домен начинается с точки
 	if (cleanDomain.charCodeAt(0) === 46) {

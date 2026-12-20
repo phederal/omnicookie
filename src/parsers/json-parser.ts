@@ -1,4 +1,5 @@
 import type { CookieRaw } from '../types.ts';
+import { normalizeDomain } from '../utils';
 
 export class JsonParser {
 	static parse(jsonString: string): Partial<CookieRaw & { includeSubdomains: boolean }>[] | null {
@@ -15,7 +16,11 @@ export class JsonParser {
 				const cookie = Object.create(null) as Partial<CookieRaw & { includeSubdomains: boolean }>;
 				cookie.name = item.name;
 				cookie.value = String(item.value);
-				cookie.domain = item.domain;
+				if (typeof item.domain === 'string') {
+					if (item.domain.trim()) cookie.domain = normalizeDomain(item.domain);
+				} else {
+					cookie.domain = item.domain;
+				}
 
 				// Копируем остальные поля если есть
 				if (item.path) cookie.path = item.path;

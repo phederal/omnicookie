@@ -50,7 +50,7 @@ describe('Integration', () => {
 	test('should collect all validation errors', () => {
 		const content = `
                 =noname; Domain=example.com
-                validcookie=value; Domain=
+                validcookie=value; Domain=bad_domain.example
                 name=value; Domain=invalid domain!
                 good=cookie; Domain=example.com
             `;

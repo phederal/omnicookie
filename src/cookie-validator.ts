@@ -116,9 +116,7 @@ export class CookieValidator {
 	}
 
 	private static isValidDomain(domain: string): boolean {
-		if (domain === 'localhost' || domain.startsWith('localhost:')) return true;
-		if (domain === 'bun' || domain.startsWith('bun:')) return true;
-		return this.DOMAIN_REGEX.test(domain) && domain.includes('.');
+		return this.DOMAIN_REGEX.test(domain);
 	}
 
 	private static isValidPath(path: string): boolean {
