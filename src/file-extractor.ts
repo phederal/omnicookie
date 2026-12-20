@@ -425,7 +425,13 @@ export class FileExtractor {
 		// Определяем формат
 		let format: CookieFormat | null = null;
 
-		if (this.isStrictNetscape(line)) {
+		// splitFields схлопывает завершающий таб (пустое последнее поле): для такой строки
+		// проверяем хелпер с плейсхолдером вместо пустого поля, как в ветке #HttpOnly_.
+		const isStrictNetscape =
+			this.isStrictNetscape(line) ||
+			(lineWithTrailingTabs.endsWith('\t') && this.isStrictNetscape(lineWithTrailingTabs + 'x'));
+
+		if (isStrictNetscape) {
 			format = CookieFormat.NETSCAPE;
 		} else if (hasEquals) {
 			format =

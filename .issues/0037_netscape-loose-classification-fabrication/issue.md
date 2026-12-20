@@ -75,5 +75,5 @@ Loose-ветка экстрактора требует лишь ровно 7 п�
 
 ## Проверка
 
-После фикса: `prove.probe.ts` exit=0, `fixed.probe.ts` exit=0; `bun test` — 391 pass, 0 fail; `tsc --noEmit` exit=0.
+После фикса: `prove.probe.ts` exit=0, `fixed.probe.ts` exit=0; `bun test` — 391 pass, 0 fail; `tsc --noEmit` exit=0. Последующий регрессионный фикс оркестратора: строгая проверка в `processNormalLine` учитывает хвостовой таб (пустое последнее поле, 0008) плейсхолдером, как ветка `#HttpOnly_` в 0030, — иначе пустые Netscape-строки перестали детектиться; проба 0008 снова exit=0.
 Связанные задачи: 0002 (строгий pre-check), 0030 (префикс `#HttpOnly_`).
