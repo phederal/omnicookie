@@ -51,7 +51,6 @@ export class CookieParser {
 
 		for (const detection of detectedLines) {
 			lineNumber++;
-			result.stats.total++;
 
 			if (!detection || !detection.lines) continue;
 
@@ -65,6 +64,7 @@ export class CookieParser {
 							const parsedCookie = parsedCookies[i];
 							// Пропускаем undefined значения из массива
 							if (!parsedCookie) continue;
+							result.stats.total++;
 							const validationErrors = CookieValidator.validate(parsedCookie, lineNumber, detection.lines[0]!);
 							if (validationErrors.length === 0) {
 								result.cookies.push(parsedCookie as CookieRaw);
@@ -82,6 +82,7 @@ export class CookieParser {
 						}
 					} else {
 						// Одиночный объект - обрабатываем без создания массива
+						result.stats.total++;
 						const validationErrors = CookieValidator.validate(parsedCookies, lineNumber, detection.lines[0]!);
 						if (validationErrors.length === 0) {
 							result.cookies.push(parsedCookies as CookieRaw);
