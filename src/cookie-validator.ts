@@ -40,13 +40,7 @@ export class CookieValidator {
 			});
 		}
 
-		if (!cookie.domain || typeof cookie.domain !== 'string') {
-			errors.push({
-				line: lineNumber,
-				error: 'Cookie domain is required and must be a string',
-				rawData,
-			});
-		} else if (!this.isValidDomain(cookie.domain)) {
+		if (cookie.domain !== undefined && (typeof cookie.domain !== 'string' || !this.isValidDomain(cookie.domain))) {
 			errors.push({
 				line: lineNumber,
 				error: `Invalid domain: "${cookie.domain}"`,

@@ -60,15 +60,14 @@ describe('Validator', () => {
 			expect(errors).toHaveLength(0);
 		});
 
-		test('should reject cookie without domain', () => {
+		test('should accept cookie without domain', () => {
 			const cookie: Partial<CookieRaw> = {
 				name: 'test',
 				value: 'abc123',
 			};
 
 			const errors = CookieValidator.validate(cookie, 1, 'test');
-			expect(errors).toHaveLength(1);
-			expect(errors[0]?.error).toContain('domain is required');
+			expect(errors).toHaveLength(0);
 		});
 	});
 
@@ -191,7 +190,7 @@ describe('Validator', () => {
 
 		test('should reject invalid domains', () => {
 			const invalidDomains = [
-				{ domain: '', error: 'Cookie domain is required' },
+				{ domain: '', error: 'Invalid domain' },
 				{ domain: '.', error: 'Invalid domain' },
 				{ domain: '..example.com', error: 'Invalid domain' },
 				{ domain: 'example', error: 'Invalid domain' },

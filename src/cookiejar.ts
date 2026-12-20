@@ -41,7 +41,7 @@ export class CookieJar {
 		this._cookies.push(cookie);
 	}
 
-	remove(cookieName: string, domain: string, path?: string): boolean {
+	remove(cookieName: string, domain?: string, path?: string): boolean {
 		let matchingCookie = this._cookies.findIndex((c) => c.name == cookieName && c.domain == domain && (path === undefined || (c.path || '/') == (path || '/')));
 		if (matchingCookie != -1) {
 			this._cookies.splice(matchingCookie, 1);
