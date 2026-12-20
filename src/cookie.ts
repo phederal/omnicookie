@@ -106,7 +106,7 @@ export class Cookie {
 		// new Cookie(cookieObject)
 		else if (typeof nameOrStringOrObject === 'object' && nameOrStringOrObject !== null) {
 			const cookieObject = nameOrStringOrObject;
-			if (!cookieObject.name || !cookieObject.value) {
+			if (!cookieObject.name || cookieObject.value === undefined || cookieObject.value === null) {
 				throw new Error('Cookie object must have name and value properties');
 			}
 			this.name = cookieObject.name;
