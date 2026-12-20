@@ -130,8 +130,8 @@ export class CookieValidator {
 	}
 
 	private static isValidTimestamp(timestamp: number): boolean {
-		// 0 = session cookie, иначе должен быть валидный unix timestamp
-		return timestamp === 0 || (Number.isInteger(timestamp) && timestamp > 0 && timestamp < 4102444800); // до 2100 года
+		// Любой целый timestamp, представимый JS Date (±8.64e12 мс); 0 = session cookie
+		return Number.isInteger(timestamp) && Math.abs(timestamp) <= 8640000000;
 	}
 
 	private static isValidMaxAge(maxAge: number): boolean {

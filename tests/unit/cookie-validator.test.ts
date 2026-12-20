@@ -291,8 +291,6 @@ describe('Validator', () => {
 
 		test('should reject invalid expires values', () => {
 			const invalidExpires = [
-				-1, // negative
-				4102444801, // beyond year 2100
 				NaN, // not a number
 				1.5, // not integer
 			];
@@ -398,7 +396,7 @@ describe('Validator', () => {
 				value: 'invalid;value',
 				domain: 'invalid domain!',
 				path: 'invalid/path',
-				expires: -1,
+				expires: 1.5,
 				maxAge: 1.5,
 				sameSite: 'invalid' as any,
 			};
@@ -524,8 +522,8 @@ describe('Validator', () => {
 			const testCases = [
 				{ expires: 1, valid: true }, // 1 second after epoch
 				{ expires: 2147483647, valid: true }, // Max 32-bit timestamp
-				{ expires: 4102444800, valid: false }, // Year 2100
-				{ expires: -1, valid: false }, // Negative
+				{ expires: 4102444800, valid: true }, // Year 2100
+				{ expires: -1, valid: true }, // Negative
 			];
 
 			for (const { expires, valid } of testCases) {
