@@ -277,18 +277,7 @@ export class FileExtractor {
 
 		if (this.isStrictNetscape(line)) {
 			format = CookieFormat.NETSCAPE;
-		} else if (!hasEquals) {
-			// Проверяем Netscape формат (7 полей с TAB/space)
-			// Быстрый подсчет: ищем табы и пробелы
-			const tabCount = this.countChar(lineWithTrailingTabs, '\t');
-			// Tab-строки: поля только по табам (пробелы игнорируются, завершающий таб
-			// даёт пустое поле value). Без табов — прежний подсчёт по пробелам.
-			const fieldCount = tabCount > 0 ? tabCount + 1 : tabCount + this.countChar(line, ' ') + 1;
-			
-			if (fieldCount === 7 && (line.includes('TRUE') || line.includes('FALSE'))) {
-				format = CookieFormat.NETSCAPE;
-			}
-		} else {
+		} else if (hasEquals) {
 			format =
 				!line.includes(';') || CookieFormatDetector.hasSetCookieAttributes(line)
 					? CookieFormat.SET_COOKIE
