@@ -12,12 +12,12 @@ import { CookieParser } from './parser';
  * @example
  * ```js
  * const cookie = new Cookie("name=value; Domain=example.com; Path=/; Secure; HttpOnly");
- * console.log(cookie.toString()); // "name=value; Domain=example.com; Path=/; Secure; HttpOnly"
+ * console.log(cookie.toString()); // "name=value; Domain=example.com; Path=/; Secure; HttpOnly; SameSite=Lax"
  * ```
  * @example
  * ```js
  * const cookie = new Cookie({  name: "name", value: "value", domain: "example.com", path: "/", secure: true, httpOnly: true });
- * console.log(cookie.toString()); // "name=value; Domain=example.com; Path=/; Secure; HttpOnly"
+ * console.log(cookie.toString()); // "name=value; Domain=example.com; Path=/; Secure; HttpOnly; SameSite=Lax"
  * ```
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Document/cookie
@@ -251,6 +251,14 @@ export class Cookie {
 	 * @returns {string}
 	 */
 	serialize(): string {
+		return this.toSetCookie();
+	}
+
+	/**
+	 * Serialize the cookie to a Set-Cookie string
+	 * @returns {string}
+	 */
+	toString(): string {
 		return this.toSetCookie();
 	}
 
