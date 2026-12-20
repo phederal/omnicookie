@@ -145,9 +145,9 @@ export class SetCookieParser {
 							break;
 						}
 						case 'samesite':
-							if (attrValue === 'Strict' || attrValue === 'Lax' || attrValue === 'None') {
-								cookie.sameSite = attrValue as 'Strict' | 'Lax' | 'None';
-							}
+							if (attrValue.toLowerCase() === 'strict') cookie.sameSite = 'Strict';
+							else if (attrValue.toLowerCase() === 'lax') cookie.sameSite = 'Lax';
+							else if (attrValue.toLowerCase() === 'none') cookie.sameSite = 'None';
 							break;
 					}
 				}

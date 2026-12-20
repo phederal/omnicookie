@@ -34,7 +34,12 @@ export class JsonParser {
 				if (typeof item.httpOnly === 'boolean') cookie.httpOnly = item.httpOnly;
 				if (typeof item.partitioned === 'boolean') cookie.partitioned = item.partitioned;
 				if (typeof item.includeSubdomains === 'boolean') cookie.includeSubdomains = item.includeSubdomains;
-				if (item.sameSite) cookie.sameSite = item.sameSite;
+				if (typeof item.sameSite === 'string') {
+					const lower = item.sameSite.trim().toLowerCase();
+					if (lower === 'strict') cookie.sameSite = 'Strict';
+					else if (lower === 'lax') cookie.sameSite = 'Lax';
+					else if (lower === 'none') cookie.sameSite = 'None';
+				}
 
 				results.push(cookie);
 			}
