@@ -1,5 +1,6 @@
-import type { CookieInit, CookieSameSite } from './types';
+import type { CookieInit, CookieRaw, CookieSameSite } from './types';
 import { CookieParser } from './parser';
+import { CookieValidator } from './cookie-validator';
 
 /**
  * A class for working with a single cookie
@@ -84,6 +85,7 @@ export class Cookie {
 			this.name = name;
 			this.value = value;
 			if (options) this.applyOptions(options);
+			this.assertValid();
 		}
 
 		// new Cookie(cookieString)
@@ -112,6 +114,7 @@ export class Cookie {
 			this.name = cookieObject.name;
 			this.value = cookieObject.value;
 			this.applyOptions(cookieObject);
+			this.assertValid();
 		}
 
 		// new Cookie()
@@ -130,6 +133,35 @@ export class Cookie {
 		if (options.httpOnly !== undefined) this.httpOnly = options.httpOnly;
 		if (options.sameSite !== undefined) this.sameSite = options.sameSite;
 		if (options.partitioned !== undefined) this.partitioned = options.partitioned;
+	}
+
+	private assertValid(): void {
+		const raw: CookieRaw = {
+			name: this.name,
+			value: this.value as string,
+			domain: this.domain,
+			path: this.path,
+			maxAge: this.maxAge,
+			secure: this.secure,
+			httpOnly: this.httpOnly,
+			sameSite: this.sameSite,
+			partitioned: this.partitioned,
+		};
+		if (this.expires !== undefined) {
+			if (typeof this.expires === 'number') {
+				raw.expires = this.expires;
+			} else if (this.expires instanceof Date) {
+				raw.expires = Math.floor(this.expires.getTime() / 1000);
+			} else if (typeof this.expires === 'string') {
+				raw.expires = Math.floor(Date.parse(this.expires) / 1000);
+			} else {
+				raw.expires = NaN;
+			}
+		}
+		const errors = CookieValidator.validate(raw, 1, `${this.name}=${this.value as string}`);
+		if (errors.length > 0) {
+			throw new TypeError(errors[0]!.error);
+		}
 	}
 
 	/**
