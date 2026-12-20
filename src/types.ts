@@ -58,4 +58,5 @@ export interface FormatDetectionResult {
 export interface ParserConfig {
 	chunk?: number;
 	forceChunks?: boolean;
+	maxJsonSize?: number;
 }

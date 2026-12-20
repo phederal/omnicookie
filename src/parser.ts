@@ -26,10 +26,10 @@ export class CookieParser {
 			return this.parseWithChunks(fileContent, config);
 		}
 
-		return this.parseHandler(fileContent);
+		return this.parseHandler(fileContent, config);
 	}
 
-	private static parseHandler(fileContent: string): ParseResult {
+	private static parseHandler(fileContent: string, config?: ParserConfig): ParseResult {
 		const result: ParseResult = {
 			cookies: [],
 			errors: [],
@@ -46,7 +46,13 @@ export class CookieParser {
 		};
 
 		// Извлекаем потенциальные cookie строки
-		const detectedLines = FileExtractor.extractCookieLines(fileContent, { includeLineNumbers: true });
+		const detectedLines = FileExtractor.extractCookieLines(fileContent, {
+			includeLineNumbers: true,
+			maxJsonSize: config?.maxJsonSize,
+			onJsonTooLarge: (dropLineNumber, size) => {
+				result.errors.push(`Line ${dropLineNumber}: JSON exceeds maxJsonSize (${size} bytes)`);
+			},
+		});
 		let lineNumber = 0;
 
 		for (const detection of detectedLines) {
@@ -128,7 +134,7 @@ export class CookieParser {
 		let globalLineNumber = 0;
 
 		for (const chunk of chunks) {
-			const chunkResult = this.parseHandler(chunk);
+			const chunkResult = this.parseHandler(chunk, config);
 
 			// Корректируем номера строк в ошибках
 			const adjustedErrors = chunkResult.errors.map((error) =>

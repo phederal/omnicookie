@@ -5,6 +5,7 @@ import { CookieFormatDetector } from './format-detector';
 interface ExtractorOptions {
 	includeLineNumbers?: boolean;
 	maxJsonSize?: number;
+	onJsonTooLarge?: (lineNumber: number, size: number) => void;
 }
 
 export class FileExtractor {
@@ -15,7 +16,7 @@ export class FileExtractor {
 	 * Минимум операций, максимум скорости
 	 */
 	static extractCookieLines(fileContent: string, options: ExtractorOptions = {}): FormatDetectionResult[] {
-		const { includeLineNumbers = false, maxJsonSize = this.DEFAULT_MAX_JSON_SIZE } = options;
+		const { includeLineNumbers = false, maxJsonSize = this.DEFAULT_MAX_JSON_SIZE, onJsonTooLarge } = options;
 
 		const results: FormatDetectionResult[] = [];
 		const len = fileContent.length;
@@ -78,8 +79,13 @@ export class FileExtractor {
 							if (looksLikeCookie) {
 								// Прерываем JSON парсинг, добавляем то что есть
 								if (jsonStart < lineStart) {
-									const jsonStr = fileContent.substring(jsonStart, lineStart - 1);
-									this.addResult(results, CookieFormat.JSON, jsonStr, jsonStartLine, includeLineNumbers);
+									const jsonSize = lineStart - 1 - jsonStart;
+									if (jsonSize <= maxJsonSize) {
+										const jsonStr = fileContent.substring(jsonStart, lineStart - 1);
+										this.addResult(results, CookieFormat.JSON, jsonStr, jsonStartLine, includeLineNumbers);
+									} else {
+										onJsonTooLarge?.(jsonStartLine, jsonSize);
+									}
 								}
 								jsonStart = -1;
 								jsonBraceCount = 0;
@@ -124,6 +130,8 @@ export class FileExtractor {
 									if (end - jsonStart <= maxJsonSize) {
 										const jsonStr = fileContent.substring(jsonStart, end);
 										this.addResult(results, CookieFormat.JSON, jsonStr, jsonStartLine, includeLineNumbers);
+									} else {
+										onJsonTooLarge?.(jsonStartLine, end - jsonStart);
 									}
 									jsonStart = -1;
 								}
@@ -196,8 +204,13 @@ export class FileExtractor {
 
 							if (isComplete) {
 								// Однострочный JSON
-								const line = fileContent.substring(start, end);
-								this.addResult(results, CookieFormat.JSON, line, lineNumber, includeLineNumbers);
+								const jsonSize = end - start;
+								if (jsonSize <= maxJsonSize) {
+									const line = fileContent.substring(start, end);
+									this.addResult(results, CookieFormat.JSON, line, lineNumber, includeLineNumbers);
+								} else {
+									onJsonTooLarge?.(lineNumber, jsonSize);
+								}
 							} else {
 								// Начало многострочного JSON
 								jsonStart = start;
@@ -226,10 +239,13 @@ export class FileExtractor {
 
 		// Незавершенный JSON - пробуем его все равно добавить
 		if (jsonStart >= 0 && jsonStart < len) {
-			const jsonStr = fileContent.substring(jsonStart, len);
-			if (jsonStr.length <= maxJsonSize) {
+			const jsonSize = len - jsonStart;
+			if (jsonSize <= maxJsonSize) {
+				const jsonStr = fileContent.substring(jsonStart, len);
 				// Даже если JSON не завершен, добавляем его для попытки парсинга
 				this.addResult(results, CookieFormat.JSON, jsonStr, jsonStartLine, includeLineNumbers);
+			} else {
+				onJsonTooLarge?.(jsonStartLine, jsonSize);
 			}
 		}
 
