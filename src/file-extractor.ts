@@ -250,7 +250,9 @@ export class FileExtractor {
 		// Определяем формат
 		let format: CookieFormat | null = null;
 
-		if (!hasEquals) {
+		if (this.isStrictNetscape(line)) {
+			format = CookieFormat.NETSCAPE;
+		} else if (!hasEquals) {
 			// Проверяем Netscape формат (7 полей с TAB/space)
 			// Быстрый подсчет: ищем табы и пробелы
 			const tabCount = this.countChar(line, '\t');
@@ -267,6 +269,43 @@ export class FileExtractor {
 		if (format) {
 			this.addResult(results, format, line, lineNumber, includeLineNumbers);
 		}
+	}
+
+	/**
+	 * Строгая проверка Netscape: 7 полей, поля [1] и [3] — TRUE/FALSE
+	 */
+	private static isStrictNetscape(line: string): boolean {
+		const cleanLine = line.startsWith('#HttpOnly_') ? line.slice(10) : line;
+		const fields = this.splitFields(cleanLine);
+		return (
+			fields.length === 7 &&
+			(fields[1] === 'TRUE' || fields[1] === 'FALSE') &&
+			(fields[3] === 'TRUE' || fields[3] === 'FALSE')
+		);
+	}
+
+	/**
+	 * Разбивает строку на поля по пробелам/табам
+	 */
+	private static splitFields(line: string): string[] {
+		const fields: string[] = [];
+		let fieldStart = 0;
+		let inField = false;
+
+		for (let i = 0; i <= line.length; i++) {
+			const char = i < line.length ? line.charCodeAt(i) : 0;
+			const isWhitespace = char === 0x09 || char === 0x20; // tab или space
+
+			if (!isWhitespace && !inField) {
+				fieldStart = i;
+				inField = true;
+			} else if ((isWhitespace || i === line.length) && inField) {
+				fields.push(line.slice(fieldStart, i));
+				inField = false;
+			}
+		}
+
+		return fields;
 	}
 
 	/**

@@ -14,6 +14,17 @@ export class CookieFormatDetector {
 			return { format: CookieFormat.JSON, lines: [line] };
 		}
 
+		// Строгая Netscape-проверка: раньше '='&&';' fast-path, иначе значение с '=' ломает детекцию
+		const strictCleanLine = trimmed.startsWith('#HttpOnly_') ? trimmed.slice(10) : trimmed;
+		const strictFields = this.splitFields(strictCleanLine);
+		if (
+			strictFields.length === 7 &&
+			(strictFields[1] === 'TRUE' || strictFields[1] === 'FALSE') &&
+			(strictFields[3] === 'TRUE' || strictFields[3] === 'FALSE')
+		) {
+			return { format: CookieFormat.NETSCAPE, lines: [line] };
+		}
+
 		// Быстрая проверка: есть = и ; - это Set-Cookie или CookieString
 		if (trimmed.includes('=') && trimmed.includes(';')) {
 			// Проверяем атрибуты чтобы отличить Set-Cookie от CookieString
