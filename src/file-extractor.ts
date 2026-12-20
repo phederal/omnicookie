@@ -42,6 +42,11 @@ export class FileExtractor {
 					while (start < end && (fileContent.charCodeAt(start) === 32 || fileContent.charCodeAt(start) === 9)) start++;
 					while (end > start && (fileContent.charCodeAt(end - 1) === 32 || fileContent.charCodeAt(end - 1) === 9)) end--;
 
+					// Конец без обрезки хвостовых табов (только пробелы): завершающий таб
+					// задаёт пустое поле value в Netscape-строке.
+					let endWithTabs = i;
+					while (endWithTabs > start && fileContent.charCodeAt(endWithTabs - 1) === 32) endWithTabs--;
+
 					if (start < end) {
 						const firstChar = fileContent.charCodeAt(start);
 
@@ -83,7 +88,7 @@ export class FileExtractor {
 								jsonEscaped = false;
 
 								// Обрабатываем текущую строку как обычную
-								this.processNormalLine(fileContent, start, end, results, lineNumber, includeLineNumbers);
+								this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
 							} else {
 								// Обновляем счетчики JSON для текущей строки
 								for (let j = start; j < end; j++) {
@@ -133,8 +138,8 @@ export class FileExtractor {
 								fileContent.charCodeAt(start + 1) === 72 && // H
 								fileContent.charCodeAt(start + 9) === 95 // _
 							) {
-								// Это Netscape с HttpOnly
-								const line = fileContent.substring(start, end);
+								// Это Netscape с HttpOnly (с завершающим табом — пустой value)
+								const line = fileContent.substring(start, endWithTabs);
 								this.addResult(results, CookieFormat.NETSCAPE, line, lineNumber, includeLineNumbers);
 							}
 							// Иначе это комментарий - пропускаем
@@ -144,7 +149,7 @@ export class FileExtractor {
 							if (second !== 47 && second !== 42) {
 								// не // и не /*
 								// Это может быть cookie
-								this.processNormalLine(fileContent, start, end, results, lineNumber, includeLineNumbers);
+								this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
 							}
 						}
 						// JSON начало
@@ -205,7 +210,7 @@ export class FileExtractor {
 						}
 						// Обычная строка
 						else {
-							this.processNormalLine(fileContent, start, end, results, lineNumber, includeLineNumbers);
+							this.processNormalLine(fileContent, start, end, endWithTabs, results, lineNumber, includeLineNumbers);
 						}
 					}
 				}
@@ -239,11 +244,14 @@ export class FileExtractor {
 		content: string,
 		start: number,
 		end: number,
+		endWithTabs: number,
 		results: FormatDetectionResult[],
 		lineNumber: number,
 		includeLineNumbers: boolean,
 	): void {
 		const line = content.substring(start, end);
+		// Та же строка с завершающим табом: нужна Netscape-детекции и парсеру (пустой value).
+		const lineWithTrailingTabs = content.substring(start, endWithTabs);
 		
 		// Используем indexOf вместо цикла charCodeAt для поиска '='
 		const hasEquals = line.indexOf('=') !== -1;
@@ -256,9 +264,10 @@ export class FileExtractor {
 		} else if (!hasEquals) {
 			// Проверяем Netscape формат (7 полей с TAB/space)
 			// Быстрый подсчет: ищем табы и пробелы
-			const tabCount = this.countChar(line, '\t');
-			const spaceCount = this.countChar(line, ' ');
-			const fieldCount = tabCount + spaceCount + 1;
+			const tabCount = this.countChar(lineWithTrailingTabs, '\t');
+			// Tab-строки: поля только по табам (пробелы игнорируются, завершающий таб
+			// даёт пустое поле value). Без табов — прежний подсчёт по пробелам.
+			const fieldCount = tabCount > 0 ? tabCount + 1 : tabCount + this.countChar(line, ' ') + 1;
 			
 			if (fieldCount === 7 && (line.includes('TRUE') || line.includes('FALSE'))) {
 				format = CookieFormat.NETSCAPE;
@@ -271,7 +280,9 @@ export class FileExtractor {
 		}
 
 		if (format) {
-			this.addResult(results, format, line, lineNumber, includeLineNumbers);
+			// Netscape-строке нужен завершающий таб (пустой value); остальные форматы — как раньше.
+			const resultLine = format === CookieFormat.NETSCAPE ? lineWithTrailingTabs : line;
+			this.addResult(results, format, resultLine, lineNumber, includeLineNumbers);
 		}
 	}
 

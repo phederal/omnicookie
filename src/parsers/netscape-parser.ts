@@ -3,11 +3,6 @@ import { normalizeDomain } from '../utils';
 
 export class NetscapeParser {
 	static parse(line: string): Partial<CookieRaw> | null {
-		// Быстрое разбиение по табам/пробелам
-		const parts: string[] = [];
-		let partStart = 0;
-		let inPart = false;
-
 		// Проверка на #HttpOnly_
 		let offset = 0;
 		let httpOnly = false;
@@ -17,24 +12,14 @@ export class NetscapeParser {
 			offset = 10; // длина "#HttpOnly_"
 		}
 
-		// Разбираем на части
-		for (let i = offset; i <= line.length; i++) {
-			const char = i < line.length ? line.charCodeAt(i) : 0;
-			const isDelim = char === 9 || char === 32 || i === line.length; // tab, space или конец
+		// Разбиваем с сохранением пустых полей (пустой value/path не сдвигает остальные):
+		// табы — основной разделитель, пробелы — только fallback для строк без табов.
+		// Поля сверх семи отбрасываем.
+		const stripped = offset > 0 ? line.slice(offset) : line;
+		const rawParts = stripped.includes('\t') ? stripped.split('\t') : stripped.split(' ');
+		if (rawParts.length < 7) return null;
 
-			if (!isDelim && !inPart) {
-				partStart = i;
-				inPart = true;
-			} else if (isDelim && inPart) {
-				parts.push(line.substring(partStart, i));
-				inPart = false;
-				if (parts.length === 7) break; // У нас есть все 7 полей
-			}
-		}
-
-		if (parts.length !== 7) return null;
-
-		const [domain, includeSubdomains, path, secure, expires, name, value] = parts;
+		const [domain, includeSubdomains, path, secure, expires, name, value] = rawParts.slice(0, 7);
 
 		const bare = domain!.startsWith('.') ? domain!.slice(1) : domain!;
 
