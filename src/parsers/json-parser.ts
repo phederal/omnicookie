@@ -20,6 +20,10 @@ export class JsonParser {
 				// Копируем остальные поля если есть
 				if (item.path) cookie.path = item.path;
 				if (typeof item.expires === 'number') cookie.expires = item.expires;
+				else if (typeof item.expires === 'string') {
+					const ts = Date.parse(item.expires);
+					if (!Number.isNaN(ts)) cookie.expires = Math.floor(ts / 1000);
+				}
 				if (typeof item.maxAge === 'number') cookie.maxAge = item.maxAge;
 				if (typeof item.secure === 'boolean') cookie.secure = item.secure;
 				if (typeof item.httpOnly === 'boolean') cookie.httpOnly = item.httpOnly;
