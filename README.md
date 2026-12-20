@@ -148,7 +148,7 @@ const headerValue = cookies.map((c) => c.toCookieString()).join('; ');
 
 ## CookieJar - Cookie Storage
 
-Store and manage cookies:
+Store and manage cookies. Cookies are identified by name+domain+path (RFC 6265), so cookies with the same name and domain but different paths coexist; `remove(name, domain, path?)` removes by that triple when `path` is given.
 
 ```typescript
 import { CookieJar, Cookie } from 'cookiestack';

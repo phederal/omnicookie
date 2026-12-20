@@ -32,8 +32,8 @@ export class CookieJar {
 
 		let cookieObj: Cookie = cookie;
 
-		// If this matches an existing cookie by name and domain, delete that old one
-		let matchingCookie = this._cookies.findIndex((c) => c.name == cookieObj.name && c.domain == cookieObj.domain);
+		// If this matches an existing cookie by name, domain and path (RFC 6265 identity), delete that old one
+		let matchingCookie = this._cookies.findIndex((c) => c.name == cookieObj.name && c.domain == cookieObj.domain && (c.path || '/') == (cookieObj.path || '/'));
 		if (matchingCookie != -1) {
 			this._cookies.splice(matchingCookie, 1);
 		}
@@ -41,8 +41,8 @@ export class CookieJar {
 		this._cookies.push(cookie);
 	}
 
-	remove(cookieName: string, domain: string): boolean {
-		let matchingCookie = this._cookies.findIndex((c) => c.name == cookieName && c.domain == domain);
+	remove(cookieName: string, domain: string, path?: string): boolean {
+		let matchingCookie = this._cookies.findIndex((c) => c.name == cookieName && c.domain == domain && (path === undefined || (c.path || '/') == (path || '/')));
 		if (matchingCookie != -1) {
 			this._cookies.splice(matchingCookie, 1);
 			return true;

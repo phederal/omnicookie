@@ -45,7 +45,7 @@ describe('CookieJar', () => {
 			expect(jar.cookies[0]?.name).toBe('session');
 		});
 
-		test('should replace cookie with same name and domain', () => {
+		test('should replace cookie with same name, domain and path', () => {
 			const jar = new CookieJar();
 			jar.add(new Cookie('session', 'abc', { domain: '.example.com' }));
 			jar.add(new Cookie('session', 'xyz', { domain: '.example.com' }));
