@@ -283,15 +283,22 @@ export class FileExtractor {
 						// Проверка на комментарий
 						else if (firstChar === 35) {
 							// #
-							// Проверяем #HttpOnly_
-							if (
-								end - start >= 10 &&
-								fileContent.charCodeAt(start + 1) === 72 && // H
-								fileContent.charCodeAt(start + 9) === 95 // _
-							) {
-								// Это Netscape с HttpOnly (с завершающим табом — пустой value)
+							// Проверяем точный префикс #HttpOnly_
+							if (fileContent.startsWith('#HttpOnly_', start)) {
+								// Это Netscape с HttpOnly только при строгой Netscape-форме
+								// (с завершающим табом — пустой value)
 								const line = fileContent.substring(start, endWithTabs);
-								this.addResult(results, CookieFormat.NETSCAPE, line, lineNumber, includeLineNumbers);
+								// splitFields в хелпере схлопывает завершающий таб (пустое поле
+								// value, 0008): для такой строки проверяем хелпер с плейсхолдером
+								// вместо пустого поля, только если tab-split даёт ровно 7 полей.
+								const isStrict =
+									this.isStrictNetscape(line) ||
+									(line.endsWith('\t') &&
+										line.slice(10).split('\t').length === 7 &&
+										this.isStrictNetscape(line + 'x'));
+								if (isStrict) {
+									this.addResult(results, CookieFormat.NETSCAPE, line, lineNumber, includeLineNumbers);
+								}
 							}
 							// Иначе это комментарий - пропускаем
 						} else if (firstChar === 47 && end - start > 1) {
@@ -469,19 +476,6 @@ export class FileExtractor {
 		}
 
 		return fields;
-	}
-
-	/**
-	 * Быстрый подсчет символов в строке
-	 */
-	private static countChar(str: string, char: string): number {
-		let count = 0;
-		let pos = str.indexOf(char);
-		while (pos !== -1) {
-			count++;
-			pos = str.indexOf(char, pos + 1);
-		}
-		return count;
 	}
 
 	/**

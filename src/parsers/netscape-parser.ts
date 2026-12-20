@@ -6,10 +6,12 @@ export class NetscapeParser {
 		// Проверка на #HttpOnly_
 		let offset = 0;
 		let httpOnly = false;
-		if (line.charCodeAt(0) === 35 && line.charCodeAt(1) === 72) {
-			// #H
+		if (line.startsWith('#HttpOnly_')) {
 			httpOnly = true;
 			offset = 10; // длина "#HttpOnly_"
+		} else if (line.startsWith('#')) {
+			// Комментарий, а не cookie: любой другой '#' префикс не является Netscape-строкой.
+			return null;
 		}
 
 		// Разбиваем с сохранением пустых полей (пустой value/path не сдвигает остальные):
