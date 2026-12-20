@@ -315,6 +315,7 @@ describe('Validator', () => {
 	describe('MaxAge validation', () => {
 		test('should accept valid maxAge values', () => {
 			const validMaxAges = [
+				-1, // negative — expired (RFC 6265 §5.2.2, issue 0020)
 				0, // expire immediately
 				3600, // 1 hour
 				86400, // 1 day
@@ -336,7 +337,6 @@ describe('Validator', () => {
 
 		test('should reject invalid maxAge values', () => {
 			const invalidMaxAges = [
-				-1, // negative
 				1.5, // not integer
 				NaN, // not a number
 			];
@@ -399,7 +399,7 @@ describe('Validator', () => {
 				domain: 'invalid domain!',
 				path: 'invalid/path',
 				expires: -1,
-				maxAge: -1,
+				maxAge: 1.5,
 				sameSite: 'invalid' as any,
 			};
 

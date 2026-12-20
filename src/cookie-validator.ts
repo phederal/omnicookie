@@ -135,7 +135,7 @@ export class CookieValidator {
 	}
 
 	private static isValidMaxAge(maxAge: number): boolean {
-		return Number.isInteger(maxAge) && maxAge >= 0;
+		return Number.isInteger(maxAge);
 	}
 
 	private static isValidSameSite(sameSite: string): boolean {

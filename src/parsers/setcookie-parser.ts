@@ -85,8 +85,7 @@ export class SetCookieParser {
 							if (attrValue && attrValue.charCodeAt(0) === 0x2f) cookie.path = attrValue;
 							break;
 						case 'max-age':
-							const maxAge = parseInt(attrValue, 10);
-							if (!isNaN(maxAge)) cookie.maxAge = maxAge;
+							if (/^-?\d+$/.test(attrValue)) cookie.maxAge = parseInt(attrValue, 10);
 							break;
 						case 'expires':
 							// Простой парсинг - только unix timestamp
