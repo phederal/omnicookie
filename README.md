@@ -14,25 +14,28 @@ bun add omnicookie
 
 ## Quick start
 
+One parse, and the cookie converts back to every format:
+
 ```typescript
 import { Cookie } from 'omnicookie';
 
 const cookie = Cookie.parse('session=abc123; Domain=.example.com; Path=/; Secure; HttpOnly');
 
-console.log(cookie.name, cookie.value); // session abc123
-console.log(cookie.domain, cookie.secure); // .example.com true
+// cookie.name        // 'session'
+// cookie.value       // 'abc123'
+// cookie.domain      // '.example.com'
+// cookie.secure      // true
 
 cookie.toSetCookie(); // 'session=abc123; Domain=.example.com; Path=/; Secure; HttpOnly; SameSite=Lax'
 cookie.toNetscape(); // '#HttpOnly_.example.com\tTRUE\t/\tTRUE\t0\tsession\tabc123'
 cookie.toCookieString(); // 'session=abc123'
 ```
 
-That's it — one class parses any format and serializes back to any format.
+`Cookie.parse` accepts any of the four formats; the `to*` methods serialize back to any of them.
 
 ## Parse a whole file (mixed formats)
 
-`CookieParser` auto-detects the format of every line. Comments and empty lines are skipped;
-bad lines land in `errors` with their line numbers.
+`CookieParser` auto-detects the format of every line. Comments and empty lines are skipped; bad lines land in `errors` with their line numbers.
 
 ```typescript
 import { CookieParser } from 'omnicookie';
@@ -47,21 +50,16 @@ const file = [
 
 const result = CookieParser.parse(file);
 
-for (const cookie of result.cookies) {
-	console.log(`${cookie.name}=${cookie.value} (${cookie.domain})`);
-}
-// session=abc123 (.example.com) | token=xyz789 (.secure.example.com) | auth=token123 (.example.com)
-// prefs=dark (app.example.com) | session=abc (localhost) | user=john (localhost) | theme=dark (localhost)
-
-console.log(result.stats);
-// { total: 7, valid: 7, formats: { 'set-cookie': 1, netscape: 2, json: 1, 'cookie-string': 3 } }
-
-console.log(result.errors); // [] — entries look like 'Line 5: Invalid domain: "..."'
+// result.cookies — 7 plain objects: session, token, auth, prefs, session, user, theme
+// result.stats   — { total: 7, valid: 7, formats: { 'set-cookie': 1, netscape: 2, json: 1, 'cookie-string': 3 } }
+// result.errors  — [] here; entries look like 'Line 5: Invalid domain: "..."'
 ```
 
-`result.cookies` are plain objects (`CookieRaw`), ready to store or convert further.
+`result.cookies` are plain objects (`CookieRaw`), ready to store or convert into `Cookie` instances.
 
 ## Create a cookie programmatically
+
+Build a cookie from parts instead of parsing a string:
 
 ```typescript
 import { Cookie } from 'omnicookie';
@@ -74,18 +72,21 @@ const cookie = new Cookie('session', 'abc123', {
 	maxAge: 3600,
 });
 
-cookie.toSetCookie(); // 'session=abc123; Domain=.example.com; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax'
-cookie.toJSON(); // { name: 'session', value: 'abc123', path: '/', secure: true, httpOnly: true, sameSite: 'Lax', domain: '.example.com', maxAge: 3600 }
+cookie.toSetCookie();
+// 'session=abc123; Domain=.example.com; Path=/; Max-Age=3600; Secure; HttpOnly; SameSite=Lax'
+
+cookie.toJSON();
+// { name: 'session', value: 'abc123', path: '/', secure: true, httpOnly: true,
+//   sameSite: 'Lax', domain: '.example.com', maxAge: 3600 }
+
 cookie.isExpired(); // false
 ```
 
-Invalid input (bad name, CRLF in a value, unparseable expiry, `SameSite=None` without `Secure`)
-makes the constructor throw a `TypeError` instead of producing a broken header.
+Invalid input (bad name, CRLF in a value, unparseable expiry, `SameSite=None` without `Secure`) makes the constructor throw a `TypeError` instead of producing a broken header.
 
 ## CookieJar
 
-An in-memory store. Cookies are identified by **name + domain + path**, so the same name on
-different paths coexists.
+An in-memory store. Cookies are identified by **name + domain + path**, so the same name on different paths coexists:
 
 ```typescript
 import { Cookie, CookieJar } from 'omnicookie';
@@ -97,11 +98,16 @@ jar.add(new Cookie('session', 'abc2', { domain: '.example.com', path: '/other' }
 
 jar.cookies.length; // 3 — two 'session' cookies with different paths
 jar.toCookieString(); // 'session=abc; auth=token; session=abc2'
+```
+
+Export, remove and persist:
+
+```typescript
 jar.toNetscape(); // Netscape format, one cookie per line
 jar.toSetCookie(); // string[] — one Set-Cookie value per cookie
 jar.toJSON(); // plain objects
 
-jar.remove('session', '.example.com', '/other'); // true — remove by name + domain + path
+jar.remove('session', '.example.com', '/other'); // true — by name + domain + path
 jar.removeExpired(); // drop expired cookies
 jar.clear(); // drop everything
 
@@ -121,13 +127,8 @@ const restored = CookieJar.parse(jar.stringify()); // JSON round-trip
 
 ### `Cookie`
 
-Construction — three equivalent forms:
-
-```typescript
-new Cookie('session', 'abc123', { domain: '.example.com' }); // from parts
-new Cookie('session=abc123; Domain=.example.com'); // from any format string
-new Cookie({ name: 'session', value: 'abc123', domain: '.example.com' }); // from object
-```
+Construction — three equivalent forms: `new Cookie(name, value, options?)` from parts,
+`new Cookie(string)` from any format, `new Cookie(object)` from a plain object.
 
 Properties: `name`, `value`, `domain?`, `path` (default `'/'`), `expires?`, `maxAge?`,
 `secure`, `httpOnly`, `sameSite` (default `'Lax'`), `partitioned`, `creationTime`
@@ -165,7 +166,7 @@ Chunking is transparent: results are identical with or without it, at any chunk 
 - `new CookieJar()` / `new CookieJar(cookie)` / `new CookieJar([...])` — elements may freely
   mix `Cookie` and `CookieJar` instances; unsupported input throws `TypeError`
 - `.cookies` — current cookies (a copy)
-- `.add(Cookie | string)` — later cookie with the same name+domain+path replaces the earlier one
+- `.add(Cookie | string)` — a later cookie with the same name+domain+path replaces the earlier one
 - `.remove(name, domain?, path?)` — `true` if removed; omit `path` to match by name+domain,
   omit `domain` for domain-less cookies
 - `.toCookieString()` · `.toNetscape()` · `.toSetCookie()` · `.toJSON()` — export in any format
