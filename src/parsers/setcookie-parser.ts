@@ -149,6 +149,15 @@ export class SetCookieParser {
 							else if (attrValue.toLowerCase() === 'lax') cookie.sameSite = 'Lax';
 							else if (attrValue.toLowerCase() === 'none') cookie.sameSite = 'None';
 							break;
+						case 'secure':
+							cookie.secure = true;
+							break;
+						case 'httponly':
+							cookie.httpOnly = true;
+							break;
+						case 'partitioned':
+							cookie.partitioned = true;
+							break;
 					}
 				}
 
