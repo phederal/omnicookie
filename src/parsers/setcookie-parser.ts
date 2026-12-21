@@ -20,7 +20,7 @@ export class SetCookieParser {
 
 	private static parseLine(line: string): Partial<CookieRaw> | null {
 		const len = line.length;
-		if (len < 3) return null;
+		if (len < 2) return null;
 
 		// Находим первый = без trim
 		let nameStart = 0;
