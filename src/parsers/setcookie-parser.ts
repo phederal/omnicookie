@@ -28,6 +28,8 @@ export class SetCookieParser {
 
 		let eqPos = line.indexOf('=', nameStart);
 		if (eqPos === -1) return null;
+		const firstSemi = line.indexOf(';', nameStart);
+		if (firstSemi !== -1 && eqPos > firstSemi) return null;
 
 		// Извлекаем name
 		let nameEnd = eqPos;
