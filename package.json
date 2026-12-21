@@ -1,6 +1,6 @@
 {
-  "name": "cookiestack",
-  "description": "Cookie stack with parser for all formats. Json, Netspace, SetCookie, String.",
+  "name": "omnicookie",
+  "description": "Parse, convert and serialize cookies in all popular formats: Set-Cookie, Netscape, JSON and Cookie header.",
   "version": "1.0.0",
   "type": "module",
   "main": "./dist/index.js",
