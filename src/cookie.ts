@@ -71,6 +71,11 @@ export class Cookie {
 	maxAge?: number;
 
 	/**
+	 * Time the cookie was created/received, in unix seconds
+	 */
+	creationTime: number = Math.floor(Date.now() / 1000);
+
+	/**
 	 * Whether the cookie is HTTP-only
 	 */
 	httpOnly: boolean = false;
@@ -103,6 +108,7 @@ export class Cookie {
 			this.httpOnly = parsed.httpOnly;
 			this.sameSite = parsed.sameSite;
 			this.partitioned = parsed.partitioned;
+			this.creationTime = parsed.creationTime;
 		}
 
 		// new Cookie(cookieObject)
@@ -114,6 +120,10 @@ export class Cookie {
 			this.name = cookieObject.name;
 			this.value = cookieObject.value;
 			this.applyOptions(cookieObject);
+			const rawCreationTime = (cookieObject as unknown as { creationTime?: unknown }).creationTime;
+			if (typeof rawCreationTime === 'number' && Number.isFinite(rawCreationTime)) {
+				this.creationTime = rawCreationTime;
+			}
 			this.assertValid();
 		}
 
@@ -167,15 +177,14 @@ export class Cookie {
 	/**
 	 * Whether the cookie is expired
 	 *
-	 * Per RFC 6265 §5.2.2, Max-Age takes precedence over Expires: a
-	 * `maxAge` of 0 or less expires immediately. A positive `maxAge`
-	 * cannot be judged here, because expiry also depends on when the
-	 * cookie was received — and this class does not store a receipt
-	 * timestamp.
+	 * Per RFC 6265 §5.3, Max-Age takes precedence over Expires: the
+	 * expiry time is `creationTime + maxAge`.
 	 * @returns {boolean}
 	 */
 	isExpired(): boolean {
-		if (this.maxAge !== undefined && this.maxAge <= 0) return true;
+		if (this.maxAge !== undefined) {
+			return Math.floor(Date.now() / 1000) >= this.creationTime + this.maxAge;
+		}
 		if (this.expires === undefined) return false;
 		let expirationDate: Date;
 		if (typeof this.expires === 'number') {
@@ -245,7 +254,7 @@ export class Cookie {
 				expiresValue = Math.floor(this.expires.getTime() / 1000).toString(); // Date → unix
 			}
 		} else if (this.maxAge !== undefined) {
-			expiresValue = (Math.floor(Date.now() / 1000) + this.maxAge).toString();
+			expiresValue = (this.creationTime + this.maxAge).toString();
 		}
 
 		const prefix = this.httpOnly ? '#HttpOnly_' : '';
