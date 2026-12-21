@@ -2,6 +2,24 @@
   "name": "omnicookie",
   "description": "Parse, convert and serialize cookies in all popular formats: Set-Cookie, Netscape, JSON and Cookie header.",
   "version": "1.0.0",
+  "license": "MIT",
+  "homepage": "https://github.com/phederal/omnicookie#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phederal/omnicookie.git"
+  },
+  "bugs": {
+    "url": "https://github.com/phederal/omnicookie/issues"
+  },
+  "keywords": [
+    "cookie",
+    "cookies",
+    "parser",
+    "set-cookie",
+    "netscape",
+    "cookie-jar",
+    "http"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -25,6 +43,7 @@
     "build:ts": "tsc",
     "bench": "bun run bench/index.ts",
     "bench:debug": "bun run bench/debug.ts",
+    "profile": "bun run bench/profiler/index.ts",
     "benchmark": "bun run bench/index.ts",
     "benchmark:debug": "bun run bench/debug.ts",
     "test": "bun test",
