@@ -155,10 +155,12 @@ Static:
 CookieParser.parse(content: string | object, config?: {
 	chunk?: number; // chunk size for large inputs (default 50000)
 	forceChunks?: boolean; // force chunked parsing
-	maxJsonSize?: number; // drop JSON records larger than this (with an error)
+	maxJsonSize?: number; // drop JSON records larger than this, with an error (default 10 MiB)
 }): { cookies: CookieRaw[]; errors: string[]; stats: { total: number; valid: number; formats: Record<CookieFormat, number> } }
 ```
 
+Content may also be a ready object or array — it is JSON-serialized internally.
+`CookieParser` is also the default export: `import CookieParser from 'omnicookie'`.
 Chunking is transparent: results are identical with or without it, at any chunk size.
 
 ### `CookieJar`
@@ -170,19 +172,106 @@ Chunking is transparent: results are identical with or without it, at any chunk 
 - `.remove(name, domain?, path?)` — `true` if removed; omit `path` to match by name+domain,
   omit `domain` for domain-less cookies
 - `.toCookieString()` · `.toNetscape()` · `.toSetCookie()` · `.toJSON()` — export in any format
-- `.stringify()` / `CookieJar.parse(json)` — JSON round-trip
+- `.stringify()` / `CookieJar.parse(json)` — JSON round-trip; `parse` also accepts a JSON
+  array of cookie objects/strings or a single cookie object
 - `.removeExpired()` · `.clear()`
 
 ### Advanced exports
 
-Individual building blocks are exported too: `SetCookieParser`, `NetscapeParser`,
-`JsonParser`, `StringParser`, `FileExtractor`, `CookieFormatDetector`, `CookieValidator`.
+The building blocks behind `CookieParser` are exported individually for when the whole
+pipeline is more than you need — a single header, one line, or your own processing loop.
+They operate below the pipeline on plain data and do **not** validate: validation lives in
+`CookieParser`/`CookieValidator` (exceptions are noted where they matter).
+
+**`SetCookieParser`** — parse one Set-Cookie value yourself. A comma-joined string yields an
+array; a string whose first segment has no `=` before the first `;` yields `null`.
+Flag attributes (`Secure`, `HttpOnly`, `Partitioned`) are set by name, whatever value follows:
+
+```typescript
+import { SetCookieParser } from 'omnicookie';
+
+SetCookieParser.parse('a=1; Secure=false');
+// { name: 'a', value: '1', secure: true }
+
+SetCookieParser.splitCookiesString('a=1; Path=/, b=2');
+// ['a=1; Path=/', 'b=2']
+```
+
+**`NetscapeParser`** — parse one `cookies.txt` line yourself. A leading dot in the domain
+means the line's includeSubdomains flag was `TRUE`; without a dot it is host-only:
+
+```typescript
+import { NetscapeParser } from 'omnicookie';
+
+NetscapeParser.parse('.example.com\tTRUE\t/\tFALSE\t0\tsession\tabc');
+// { domain: '.example.com', path: '/', secure: false, name: 'session', value: 'abc', httpOnly: false }
+```
+
+**`JsonParser`** — parse a JSON cookie object or array yourself, with no file pipeline around it:
+
+```typescript
+import { JsonParser } from 'omnicookie';
+
+JsonParser.parse('[{"name":"a","value":"1","domain":"EXAMPLE.COM","includeSubdomains":true}]');
+// [{ name: 'a', value: '1', domain: 'example.com', includeSubdomains: true }]
+```
+
+**`StringParser`** — two flavours for `Cookie:` headers. `parse` is the direct dict API and
+percent-decodes values; `parseToRawArray` is the pipeline path and keeps values verbatim:
+
+```typescript
+import { StringParser } from 'omnicookie';
+
+StringParser.parse('a=hello%20world; b=2');
+// { a: 'hello world', b: '2' } — decoded
+
+StringParser.parseToRawArray('a=hello%20world; b=2');
+// [{ name: 'a', value: 'hello%20world', domain: 'localhost', path: '/' }, { name: 'b', … }]
+```
+
+**`FileExtractor`** — split whole content into detected lines yourself, with real file line
+numbers when you need them for diagnostics. Options: `includeLineNumbers`, `maxJsonSize`
+(default 10 MiB), and `onJsonTooLarge(lineNumber, size)` for oversized-JSON drops:
+
+```typescript
+import { FileExtractor } from 'omnicookie';
+
+FileExtractor.extractCookieLines('# comment\na=1; Domain=example.com\nb=2; Domain=example.com', { includeLineNumbers: true });
+// [{ format: 'set-cookie', lines: ['a=1; Domain=example.com'], lineNumber: 2 },
+//  { format: 'set-cookie', lines: ['b=2; Domain=example.com'], lineNumber: 3 }]
+```
+
+**`CookieFormatDetector`** — classify a single string before you decide how to parse it:
+
+```typescript
+import { CookieFormatDetector } from 'omnicookie';
+
+CookieFormatDetector.detect('a=1; b=2');
+// { format: 'cookie-string', lines: ['a=1; b=2'] }
+```
+
+**`CookieValidator`** — run the pipeline's validation rules on your own raw objects, with
+your own error handling:
+
+```typescript
+import { CookieValidator } from 'omnicookie';
+
+CookieValidator.validate({ name: 'a', value: '1', domain: 'example.com', sameSite: 'None' }, 7, 'raw-line');
+// [{ line: 7, error: 'SameSite=None requires Secure', rawData: 'raw-line' }]
+```
 
 ### Types
 
 ```typescript
-import type { CookieInit, CookieRaw, CookieSameSite, ParseResult } from 'omnicookie';
+import type {
+	CookieInit, CookieRaw, CookieSameSite, ParseResult,
+	ValidationError, FormatDetectionResult, ParserConfig,
+} from 'omnicookie';
 import { CookieFormat } from 'omnicookie'; // 'set-cookie' | 'netscape' | 'json' | 'cookie-string'
+
+// ValidationError       { line: number; error: string; rawData: string }
+// FormatDetectionResult { format: CookieFormat; lines: string[]; lineNumber?: number }
+// ParserConfig          { chunk?: number; forceChunks?: boolean; maxJsonSize?: number }
 ```
 
 ## Good to know
@@ -191,6 +280,7 @@ import { CookieFormat } from 'omnicookie'; // 'set-cookie' | 'netscape' | 'json'
 - **Empty values are valid:** `session=` is a real cookie (the usual way to delete one, together with a past `Expires` or `Max-Age=0`).
 - **`SameSite=None` requires `Secure`** — such cookies are rejected without it, matching browsers.
 - **Netscape has no `SameSite`/`Partitioned` fields** — those are lost when exporting to Netscape (nowhere to put them); everything else converts losslessly.
+- **Leading dot in Netscape means `TRUE`:** a domain like `.example.com` applies to subdomains, `example.com` is host-only — and conversions preserve that encoding in both directions.
 - **Errors carry line numbers:** `result.errors` entries look like `Line 5: Invalid domain: "…"`, and dropped cookies are always accounted for — nothing disappears silently.
 
 ## License
